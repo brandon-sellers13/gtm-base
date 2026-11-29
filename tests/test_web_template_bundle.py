@@ -20,7 +20,7 @@ TEMPLATES = (
     os.path.join(ROOT, "templates", "company-base"),
 )
 # What the bundle script leaves out on purpose, matched the same way it matches.
-LEFT_OUT = (".claude/settings.json",)
+LEFT_OUT = ()
 LEFT_OUT_ENDINGS = (".DS_Store",)
 
 
@@ -41,6 +41,30 @@ def bundled_files():
     with open(BUNDLE, encoding="utf-8") as handle:
         bundle = json.load(handle)
     return dict((one["path"], one["content"]) for one in bundle["files"])
+
+
+class ABaseMadeInTheBrowserIsTrusted(unittest.TestCase):
+    """The plugin's trust check refuses a base with no settings file, so while
+    the bundle left that file out, a teammate could not join a base made in the
+    browser from a link (found 2026-11-28)."""
+
+    def test_the_bundled_files_make_a_base_the_trust_check_accepts(self):
+        import subprocess
+        import tempfile
+
+        from gtmbase import trust_surface
+
+        with tempfile.TemporaryDirectory() as folder:
+            for path, text in bundled_files().items():
+                full = os.path.join(folder, path)
+                os.makedirs(os.path.dirname(full), exist_ok=True)
+                with open(full, "w", encoding="utf-8", newline="") as handle:
+                    # What createBase does with the owner placeholder.
+                    handle.write(text.replace("owner: owner@example.com", "owner: owner@acme.example"))
+            subprocess.run(["git", "init", "-q", folder], check=True)
+            subprocess.run(["git", "-C", folder, "add", "-A"], check=True)
+            verdict = trust_surface.check(folder)
+        self.assertTrue(verdict.ok, verdict.codes)
 
 
 class TheBundleIsTheTemplate(unittest.TestCase):

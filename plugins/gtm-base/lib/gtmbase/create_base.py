@@ -164,9 +164,9 @@ def resolve_email(email: Optional[str], runner: Optional[GitRunner] = None) -> s
 def _settings_text() -> str:
     """The two settings a base carries, and nothing else.
 
-    The pinned identifier is a placeholder until the release step replaces it
-    with a real one. A second person joining a base whose settings still carry
-    the placeholder would install nothing.
+    The marketplace is pinned to the repository's `release` branch, which the
+    release step moves to each released commit, so the file never needs
+    changing when a new version ships.
     """
     payload = {
         "extraKnownMarketplaces": {
@@ -174,7 +174,7 @@ def _settings_text() -> str:
                 "source": {
                     "source": "github",
                     "repo": constants.MARKETPLACE_REPO,
-                    "sha": constants.PINNED_SHA_PLACEHOLDER,
+                    "ref": constants.MARKETPLACE_REF,
                 }
             }
         },

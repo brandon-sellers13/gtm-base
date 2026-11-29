@@ -175,7 +175,10 @@ class TestTheFirstApprovedFileBecomesABase(unittest.TestCase):
                 "source"
             ]
             self.assertEqual(constants.MARKETPLACE_REPO, source["repo"])
-            self.assertEqual(constants.PINNED_SHA_PLACEHOLDER, source["sha"])
+            self.assertEqual(
+                {"source": "github", "repo": constants.MARKETPLACE_REPO, "ref": constants.MARKETPLACE_REF},
+                source,
+            )
             self.assertEqual({constants.PLUGIN_KEY: True}, settings["enabledPlugins"])
 
             allowlist = support.read(os.path.join(root, constants.ALLOWLIST_PATH))

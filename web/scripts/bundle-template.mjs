@@ -8,8 +8,10 @@
 // and bundling from it would copy an older template without a word.
 // tests/test_web_template_bundle.py fails whenever the bundle and the template on
 // the same commit disagree, so run this after any change to the template.
-// .claude/settings.json is left out on purpose: the plugin writes that file itself
-// when a seat joins, pinned to the plugin version it trusts.
+// .claude/settings.json is bundled too. A base made in the browser needs it as
+// much as one the plugin makes: it pins where Claude Code gets the plugin, and
+// the plugin's trust check refuses a base without it, so a teammate could not
+// join a browser-made base from a link while it was left out (found 2026-11-28).
 
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
@@ -23,7 +25,7 @@ const files = git("ls-tree", "-r", "--name-only", commit, root)
   .split("\n")
   .filter(Boolean)
   .map((path) => path.slice(root.length))
-  .filter((path) => path !== ".claude/settings.json" && !path.endsWith(".DS_Store"))
+  .filter((path) => !path.endsWith(".DS_Store"))
   .sort()
   .map((path) => ({ path, content: git("show", `${commit}:${root}${path}`) }));
 

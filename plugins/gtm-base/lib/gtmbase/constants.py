@@ -148,8 +148,14 @@ MARKETPLACE_REPO = "brandon-sellers13/gtm-base"
 MARKETPLACE_NAME = "gtm-base"
 # The plugin key a base's settings file enables, as plugin@marketplace.
 PLUGIN_KEY = "gtm-base@gtm-base"
-# The release step replaces this with a real 40-character commit hash.
-PINNED_SHA_PLACEHOLDER = "0" * 40
+# Where a base's settings file points Claude Code for the marketplace: the
+# `release` branch of the marketplace repository, which the release step moves
+# to each released commit, so the file stays right across releases and a
+# teammate gets the released plugin, never unreleased work on `main`. Claude
+# Code documents `ref` (a branch, tag or full commit) for a `github`
+# marketplace source; it does not document `sha` there, which is what bases
+# made before 0.6.3 carry, as forty zeros (`trust_surface` still accepts those).
+MARKETPLACE_REF = "release"
 
 # --- Vocabularies ------------------------------------------------------------
 

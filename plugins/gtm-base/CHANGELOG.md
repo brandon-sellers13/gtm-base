@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### where a base gets the plugin
+
+- A new base's `.claude/settings.json` now points Claude Code at the marketplace's `release` branch (`"ref": "release"`) instead of `"sha"` set to forty zeros. Claude Code documents `ref` for a GitHub marketplace source (a branch, tag or full commit) and does not document `sha` there, so the old pin named no commit, in a field Claude Code may not read. The release step moves the `release` branch to each released commit, so the file stays right across releases and a teammate gets the released plugin, never unreleased work on `main`.
+- The trust check accepts that new shape, or a full commit under `ref`, and still accepts the older `sha` shape, so every base made before this stays trusted. Any other branch, such as `main`, is still refused.
+- A base made in the GTM Base web app now carries the same settings file. Before, it had none, and the trust check refuses a base without one, so a teammate could not join a base made in the browser from a link.
+
 ## 0.6.2 (2026-11-27)
 
 ### the check on GitHub commands
