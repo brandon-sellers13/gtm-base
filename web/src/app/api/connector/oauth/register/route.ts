@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     ? body.redirect_uris.filter((u): u is string => typeof u === "string")
     : [];
   if (!uris.length || uris.length > 5 || !uris.every(returnAddressAllowed)) {
-    return refuse("invalid_redirect_uri", "GTM Base accepts only Claude, ChatGPT and Claude Code's return addresses.");
+    return refuse("invalid_redirect_uri", "GTM Base accepts only the return addresses of the products it works with: Claude, ChatGPT, Antigravity and programs on your own computer.");
   }
   const name =
     typeof body.client_name === "string" && body.client_name.trim()

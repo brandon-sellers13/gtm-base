@@ -17,7 +17,6 @@ import { SKILLS_SENTENCE, useSkill } from "./skills";
 // Per-request facts the endpoint verified before the library ran.
 export type CallFacts = {
   access: AccessBody;
-  sessionId: string | null;
   // Set when GitHub refuses the person's token, so the endpoint answers 401
   // and the product signs in again.
   githubRefused: boolean;
@@ -37,18 +36,23 @@ const BASE_FIELD = z
 
 const text = (value: string, isError = false) => ({ content: [{ type: "text" as const, text: value }], isError });
 
-const NO_CONVERSATION =
-  "Refused: GTM Base could not tell which conversation this call belongs to, so it cannot keep this conversation to one base. Nothing was read.";
-
 function factsOf(ctx: ServerContext): CallFacts {
   const facts = ctx.http?.authInfo?.extra?.facts as CallFacts | undefined;
   if (!facts) throw new Error("The connector endpoint did not pass its checks to the tools.");
   return facts;
 }
 
-function conversationOf(ctx: ServerContext, facts: CallFacts): Conversation | null {
-  return conversationFrom(ctx.mcpReq._meta as Record<string, unknown> | undefined, facts.sessionId);
+function conversationOf(ctx: ServerContext, facts: CallFacts): Conversation {
+  return conversationFrom(ctx.mcpReq._meta as Record<string, unknown> | undefined, facts.access.chain);
 }
+
+// What holds the base, in the words the person can act on: a conversation, or
+// for a product that names no conversation, its sign-in.
+const holder = (conversation: Conversation) => (conversation.product === "signin" ? "sign-in" : "conversation");
+const toChange = (conversation: Conversation) =>
+  conversation.product === "signin"
+    ? "To work on a different base, sign in to GTM Base again from this program."
+    : "To work on a different base, start a new conversation.";
 
 class Refusal extends Error {}
 
@@ -64,7 +68,7 @@ async function admitBase(facts: CallFacts, conversation: Conversation, raw: stri
   }
   const login = facts.access.grant.login;
   const already = await boundBase(conversation, login);
-  if (already && already.toLowerCase() !== base.toLowerCase()) throw refusalFor(already);
+  if (already && already.toLowerCase() !== base.toLowerCase()) throw refusalFor(conversation, already);
 
   try {
     await api(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/context/map.md`, {
@@ -83,18 +87,16 @@ async function admitBase(facts: CallFacts, conversation: Conversation, raw: stri
 
   if (already) return { base, note: "" };
   const bound = await bindOrCheck(conversation, login, base);
-  if (!bound.ok) throw refusalFor(bound.bound);
+  if (!bound.ok) throw refusalFor(conversation, bound.bound);
   return {
     base,
-    note: bound.first
-      ? `This conversation now uses the base ${base}. To work on a different base, start a new conversation.\n\n`
-      : "",
+    note: bound.first ? `This ${holder(conversation)} now uses the base ${base}. ${toChange(conversation)}\n\n` : "",
   };
 }
 
-const refusalFor = (bound: string) =>
+const refusalFor = (conversation: Conversation, bound: string) =>
   new Refusal(
-    `Refused: this conversation uses the base ${bound}, and a conversation can use only one base. To work on a different base, start a new conversation.`,
+    `Refused: this ${holder(conversation)} uses the base ${bound}, and a ${holder(conversation)} can use only one base. ${toChange(conversation)}`,
   );
 
 async function guarded(facts: CallFacts, work: () => Promise<ReturnType<typeof text>>) {
@@ -130,15 +132,14 @@ export function connectorServer(): McpServer {
       const facts = factsOf(ctx);
       return guarded(facts, async () => {
         const conversation = conversationOf(ctx, facts);
-        if (!conversation) return text(NO_CONVERSATION, true);
         const bound = await boundBase(conversation, facts.access.grant.login);
-        if (bound) return text(`This conversation uses the base ${bound}.`);
+        if (bound) return text(`This ${holder(conversation)} uses the base ${bound}.`);
         const gh = facts.access.grant.gh;
         const bases = await listBases(gh, await listInstallations(gh));
         // A read running alongside may have bound the conversation while GitHub
         // was being asked: then only that base may be shown.
         const boundSince = await boundBase(conversation, facts.access.grant.login);
-        if (boundSince) return text(`This conversation uses the base ${boundSince}.`);
+        if (boundSince) return text(`This ${holder(conversation)} uses the base ${boundSince}.`);
         return text(bases.map((b) => `${b.owner}/${b.name}`).join("\n") || "This GitHub account reaches no bases yet.");
       });
     },
@@ -152,7 +153,6 @@ export function connectorServer(): McpServer {
       const facts = factsOf(ctx);
       return guarded(facts, async () => {
         const conversation = conversationOf(ctx, facts);
-        if (!conversation) return text(NO_CONVERSATION, true);
         const admitted = await admitBase(facts, conversation, args.base);
         const [owner, repo] = admitted.base.split("/");
         try {

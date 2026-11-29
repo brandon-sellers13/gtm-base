@@ -8,20 +8,24 @@ import { ensure, smallStore } from "./store";
 // so no product's raw conversation id is ever stored, and two people can never
 // share a key.
 
-export type Conversation = { product: "anthropic" | "openai" | "session"; id: string };
+// "signin" is a product that names no conversation: its whole sign-in counts as one.
+export type Conversation = { product: "anthropic" | "openai" | "signin"; id: string };
 
 const ID = /^[\x21-\x7e]{1,200}$/; // printable, no spaces, bounded
 
 // Claude sends `com.anthropic/session` and ChatGPT `openai/session` in each tool
-// call's _meta (seen in the S0 spike). Failing both, the MCP session id this
-// server minted at `initialize` (2025-11-25 clients only; 2026-07-28 has none).
-export function conversationFrom(meta: Record<string, unknown> | undefined, sessionId: string | null): Conversation | null {
+// call's _meta (seen in the S0 spike). A product that sends neither (Kimi Code,
+// Google Antigravity) is held to one base for its whole sign-in: the sign-in's
+// refresh chain, which outlives every token refresh and ends only when the
+// person signs in again. The MCP session id is never used: it names a
+// connection, not a conversation, and Kimi Code opens a new connection for
+// every tool call, so it would let one conversation reach two bases.
+export function conversationFrom(meta: Record<string, unknown> | undefined, signIn: string): Conversation {
   const anthropic = meta?.["com.anthropic/session"];
   if (typeof anthropic === "string" && ID.test(anthropic)) return { product: "anthropic", id: anthropic };
   const openai = meta?.["openai/session"];
   if (typeof openai === "string" && ID.test(openai)) return { product: "openai", id: openai };
-  if (sessionId) return { product: "session", id: sessionId };
-  return null;
+  return { product: "signin", id: signIn };
 }
 
 // A conversation's record starts unbound (base null) the first time it calls,
