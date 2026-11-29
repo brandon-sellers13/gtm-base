@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.4 (2026-11-29)
 
 ### joining a base made in the GTM Base app
 
