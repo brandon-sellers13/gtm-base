@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### joining a base made in the GTM Base app
+
+- Joining a base from a link that is missing its `.claude/settings.json`, and has nothing else wrong, now says so in one sentence: the base's owner can add the file from the base's Team page in the GTM Base app, with Add the file teammates need to join, and then the join can be asked for again. Bases made in the app before 0.6.3 were made without it. Before, the join was refused with the sentence for a base holding files a base never holds. A base missing the file that also holds anything else a base never holds is refused as before.
+
 ## 0.6.3 (2026-11-29)
 
 ### where a base gets the plugin

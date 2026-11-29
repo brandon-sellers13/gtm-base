@@ -38,6 +38,15 @@ SHIM = os.path.join(
     "scripts",
     "join.py",
 )
+PLUGIN_TEMPLATE_SETTINGS = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "plugins",
+    "gtm-base",
+    "templates",
+    "company-base",
+    ".claude",
+    "settings.json",
+)
 
 
 def _bare(path):
@@ -236,6 +245,43 @@ class TestABaseHoldingInstructions(JoinCase):
         self.refused(join_link.CODE_NOT_TRUSTED, lambda: join_link.join(ADDRESS, self.plugin_root()))
         self.assertFalse(os.path.exists(os.path.join(self.bases, "acme-base")))
         self.assertEqual([], machine.load_machine_state_raw().joined)
+
+
+class TestABaseWithNoSettingsFile(JoinCase):
+    """A base made in the GTM Base app before 0.6.3 has no settings file. The
+    refusal says its owner can add it from the Team page."""
+
+    def take_the_settings_file_away(self, also=None):
+        git(["rm", "-q", constants.SETTINGS_PATH], cwd=self.owner)
+        if also:
+            write(os.path.join(self.owner, also), "read me first\n")
+            git(["add", "-A"], cwd=self.owner)
+        git(["commit", "-q", "-m", "made in the app"], cwd=self.owner)
+        git(["push", "-q", self.bare, "main"], cwd=self.owner)
+
+    def test_the_refusal_says_the_owner_can_add_it_from_the_team_page(self):
+        self.take_the_settings_file_away()
+        refusal = self.refused(join_link.CODE_SETTINGS_MISSING, lambda: join_link.join(ADDRESS, self.plugin_root()))
+        self.assertIn("Team page", str(refusal))
+        self.assertIn("Add the file teammates need to join", str(refusal))
+        self.assertFalse(os.path.exists(os.path.join(self.bases, "acme-base")))
+        self.assertEqual([], machine.load_machine_state_raw().joined)
+
+    def test_a_base_missing_it_that_also_holds_instructions_is_refused_as_before(self):
+        self.take_the_settings_file_away(also="CLAUDE.md")
+        self.refused(join_link.CODE_NOT_TRUSTED, lambda: join_link.join(ADDRESS, self.plugin_root()))
+
+    def test_once_the_owner_adds_it_the_join_goes_ahead(self):
+        self.take_the_settings_file_away()
+        self.refused(join_link.CODE_SETTINGS_MISSING, lambda: join_link.join(ADDRESS, self.plugin_root()))
+        # What the app's Team page writes: the template's own settings file.
+        with open(os.path.join(PLUGIN_TEMPLATE_SETTINGS), encoding="utf-8") as handle:
+            write(os.path.join(self.owner, constants.SETTINGS_PATH), handle.read())
+        git(["add", "-A"], cwd=self.owner)
+        git(["commit", "-q", "-m", "Add the file teammates need to join"], cwd=self.owner)
+        git(["push", "-q", self.bare, "main"], cwd=self.owner)
+        join_link.join(ADDRESS, self.plugin_root())
+        self.assertTrue(os.path.isdir(self.target()))
 
 
 class TestTheSharedLine(JoinCase):
