@@ -11,11 +11,14 @@ import { isDevelopment } from "../config";
 // - "connector-grants": random ids and counters that make sign-in codes single
 //   use and let a reused refresh token end its chain (approved the same day).
 //   Never a token.
+// - "signup": the web app's sign-up lists (people let in through sign-up,
+//   invitations held only as hashes, and requests for access). See
+//   src/lib/signup.ts. Never a token or an invitation code.
 //
 // On a developer's computer (`next dev`, off Netlify) a store held in memory
 // stands in, with the same first-write-wins rules, so the checks can run locally.
 
-export type StoreName = "connector-bindings" | "connector-grants";
+export type StoreName = "connector-bindings" | "connector-grants" | "signup";
 
 export type Entry<T> = { data: T; etag: string };
 
@@ -31,6 +34,10 @@ export interface SmallStore {
   replace(key: string, value: unknown, etag: string): Promise<string | null>;
   // Writes whatever is there. Used only for a mark that must always land.
   put(key: string, value: unknown): Promise<void>;
+  // The keys that start with `prefix`, and deleting one. Used only to drop
+  // sign-up's rate entries from earlier days.
+  keys(prefix: string): Promise<string[]>;
+  remove(key: string): Promise<void>;
 }
 
 // Creates the entry with `initial` unless it exists, then reads it, so no read
@@ -69,10 +76,19 @@ function blobs(name: StoreName): SmallStore {
     async put(key, value) {
       await limited(store.setJSON(key, value));
     },
+    async keys(prefix) {
+      return (await limited(store.list({ prefix }))).blobs.map((b) => b.key);
+    },
+    async remove(key) {
+      await limited(store.delete(key));
+    },
   };
 }
 
-const memory = new Map<string, { data: unknown; etag: string }>();
+// One map for the whole process, so route handlers, pages and server actions
+// see the same entries under `next dev` even when each has its own module copy.
+const shared = globalThis as typeof globalThis & { __gtmbSmallStore?: Map<string, { data: unknown; etag: string }> };
+const memory = (shared.__gtmbSmallStore ??= new Map());
 
 function inMemory(name: StoreName): SmallStore {
   const k = (key: string) => `${name}/${key}`;
@@ -95,6 +111,12 @@ function inMemory(name: StoreName): SmallStore {
     },
     async put(key, value) {
       memory.set(k(key), { data: structuredClone(value), etag: randomUUID() });
+    },
+    async keys(prefix) {
+      return [...memory.keys()].filter((key) => key.startsWith(k(prefix))).map((key) => key.slice(name.length + 1));
+    },
+    async remove(key) {
+      memory.delete(k(key));
     },
   };
 }

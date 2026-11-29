@@ -107,14 +107,15 @@ export async function cancelInvitation(options: {
 // Invite-only, extended to teams: someone not on the allowlist may still sign in
 // when they can reach a base kept on an allowed person's account. Their own
 // bases on their own account do not count, so the allowlist still decides who
-// starts using GTM Base.
-export async function reachesAllowedBase(
+// starts using GTM Base. Returns the allowed login whose base let them in (the
+// teammate's anchor, checked again on every request), or null.
+export async function allowedBaseOwner(
   token: string,
   installations: Installation[],
   allowed: Set<string>,
-): Promise<boolean> {
+): Promise<string | null> {
   const onAllowedAccounts = installations.filter((i) => allowed.has(i.account.login.toLowerCase()));
-  if (onAllowedAccounts.length === 0) return false;
+  if (onAllowedAccounts.length === 0) return null;
   const bases = await listBases(token, onAllowedAccounts);
-  return bases.some((b) => allowed.has(b.owner.toLowerCase()));
+  return bases.find((b) => allowed.has(b.owner.toLowerCase()))?.owner.toLowerCase() ?? null;
 }

@@ -34,7 +34,7 @@ async function serve(request: Request): Promise<Response> {
   if (!connectorEnabled()) return notFound();
   const bearer = request.headers.get("authorization")?.match(/^Bearer ([^\s]+)$/i)?.[1];
   const access = await openAccess(bearer);
-  if (!bearer || !access || access.aud !== resourceUrl() || !stillAllowed(access.grant.login, access.grant.team)) {
+  if (!bearer || !access || access.aud !== resourceUrl() || !(await stillAllowed(access.grant))) {
     return unauthorized();
   }
 

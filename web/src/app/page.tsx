@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Header } from "@/components/Header";
-import { githubApp, isDevelopment } from "@/lib/config";
+import { githubApp, isDevelopment, signupEnabled } from "@/lib/config";
+import { isAdmin } from "@/lib/access";
+import { RequestAccess } from "@/components/RequestAccess";
 import { CleanUrl } from "@/components/CleanUrl";
 import { type Base, listBases } from "@/lib/bases";
 import { GitHubError, type Installation, listInstallations } from "@/lib/github";
@@ -17,9 +19,13 @@ const NOTICES: Record<string, string> = {
   "team-only": "You are here as a teammate on someone else's base, so creating a base of your own is not open to you yet.",
   installed: "GTM Base is installed. If you are not signed in yet, sign in to see your accounts.",
   "base-created": "Your company base is created. Its repository is private, and you own every document in it.",
+  "invitation-accepted": "Welcome to GTM Base. Your invitation is accepted, and you can now create your first base.",
+  "invitation-unusable":
+    "That invitation link has already been used, has expired, or was withdrawn. Please ask the person who sent it for a new one.",
+  "signup-closed": "Sign-up for GTM Base is not open yet, so invitation links cannot be used right now.",
 };
 // Notices that report a sign-in which did not finish, shown as a problem.
-const FAILED = new Set(["sign-in-expired", "sign-in-failed", "signed-out-by-github"]);
+const FAILED = new Set(["sign-in-expired", "sign-in-failed", "signed-out-by-github", "invitation-unusable"]);
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ notice?: string; base?: string }> }) {
   const { notice, base } = await searchParams;
@@ -44,7 +50,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
           </div>
         )}
 
-        {!app ? <NotConnected /> : !session ? <SignedOut /> : <SignedIn token={session.token} name={session.name ?? session.login} created={base} team={!!session.team} />}
+        {!app ? (
+          <NotConnected />
+        ) : !session ? (
+          <SignedOut signup={signupEnabled()} />
+        ) : (
+          <SignedIn
+            token={session.token}
+            name={session.name ?? session.login}
+            created={base}
+            team={!!session.team}
+            admin={isAdmin(session.login, session.team)}
+          />
+        )}
       </main>
     </div>
   );
@@ -71,7 +89,7 @@ function NotConnected() {
   );
 }
 
-function SignedOut() {
+function SignedOut({ signup }: { signup: boolean }) {
   return (
     <section className="gb-band cool">
       <div className="gb-stack mx-auto w-full max-w-[1200px]">
@@ -83,6 +101,8 @@ function SignedOut() {
           Sign in with GitHub
         </a>
         <p className="text-[15px] text-ink-mid">GTM Base is invite-only while it is being built.</p>
+        {/* While sign-up is switched off this page is exactly as it was before sign-up existed. */}
+        {signup && <RequestAccess />}
       </div>
     </section>
   );
@@ -93,11 +113,13 @@ async function SignedIn({
   name,
   created,
   team,
+  admin,
 }: {
   token: string;
   name: string;
   created?: string;
   team: boolean;
+  admin: boolean;
 }) {
   let installations: Installation[] | null = null;
   let bases: Base[] | null = null;
@@ -182,6 +204,13 @@ async function SignedIn({
         <a href="/api/auth/login?install=1" className="gb-link mt-6 inline-block">
           Install GTM Base on another account
         </a>
+      )}
+      {admin && (
+        <p className="mt-4">
+          <Link href="/admin" className="gb-link">
+            Sign-up, invitations and requests
+          </Link>
+        </p>
       )}
     </section>
   );
