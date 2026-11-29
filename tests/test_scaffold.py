@@ -135,7 +135,7 @@ class TestManifests(unittest.TestCase):
         )
 
         self.assertEqual("gtm-base", plugin["name"])
-        self.assertEqual("0.6.2", plugin["version"])
+        self.assertEqual("0.6.3", plugin["version"])
         self.assertEqual("Brandon Sellers", plugin["author"]["name"])
         self.assertEqual("MIT", plugin["license"])
         self.assertTrue(plugin["keywords"])
@@ -350,10 +350,34 @@ class TestTemplateTree(unittest.TestCase):
         source = marketplaces[constants.MARKETPLACE_NAME]["source"]
         self.assertEqual("github", source["source"])
         self.assertEqual(constants.MARKETPLACE_REPO, source["repo"])
-        self.assertTrue(SHA_RE.match(source["sha"]), source["sha"])
+        self.assertEqual(constants.MARKETPLACE_REF, source["ref"])
 
         self.assertEqual(
             {constants.PLUGIN_KEY: True}, settings["enabledPlugins"]
+        )
+
+    def test_neither_template_pins_the_marketplace_to_forty_zeros(self):
+        # The pin a base carries decides what Claude Code downloads for every
+        # teammate. Forty zeros named no commit at all, in a field Claude
+        # Code does not document for a marketplace source.
+        from gtmbase import create_base
+
+        for path in (
+            os.path.join(TEMPLATE_DIR, constants.SETTINGS_PATH),
+            os.path.join(REPO_ROOT, "plugins", "gtm-base", "templates", "company-base", constants.SETTINGS_PATH),
+        ):
+            text = read_text(path)
+            self.assertNotIn("0" * 40, text, path)
+            source = json.loads(text)["extraKnownMarketplaces"][constants.MARKETPLACE_NAME]["source"]
+            self.assertEqual(
+                {"source": "github", "repo": constants.MARKETPLACE_REPO, "ref": constants.MARKETPLACE_REF},
+                source,
+                path,
+            )
+        # And a base the plugin makes carries the same pin as the template.
+        self.assertEqual(
+            read_json(os.path.join(TEMPLATE_DIR, constants.SETTINGS_PATH)),
+            json.loads(create_base._settings_text()),
         )
 
     def test_map_carries_both_settings_lines_with_the_default_values(self):
@@ -397,7 +421,7 @@ class TestPlainLanguage(unittest.TestCase):
         with open(atlas, encoding="utf-8") as handle:
             text = handle.read()
         self.assertNotIn("(proposed)", text)
-        self.assertIn("plugin 0.6.2", text)
+        self.assertIn("plugin 0.6.3", text)
         self.assertIn("built in 0.2.6", text)
 
     def test_the_lint_itself_catches_what_it_should(self):
@@ -457,7 +481,7 @@ class TestFakeGh(unittest.TestCase):
 
 class TestConstants(unittest.TestCase):
     def test_constants_import_and_every_path_is_relative(self):
-        self.assertEqual("0.6.2", __import__("gtmbase").__version__)
+        self.assertEqual("0.6.3", __import__("gtmbase").__version__)
         for name in dir(constants):
             if name.startswith("_"):
                 continue

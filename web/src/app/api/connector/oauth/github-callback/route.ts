@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
   try {
     const gh = await exchangeCodeForTokens(code, app.clientId, app.clientSecret, githubCallbackUrl());
     const user = await getUser(gh.token);
-    const { allowed, team, anchor } = await signInDecision(gh.token, { login: user.login, id: user.id });
+    const { allowed, team, anchor, anchorId } = await signInDecision(gh.token, { login: user.login, id: user.id });
     if (!allowed) {
       response = backToProduct(pending.redirectUri, pending.state, {
         error: "access_denied",
@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
         login: user.login,
         team,
         id: user.id,
-        ...(anchor ? { anchor } : {}),
+        ...(anchor ? { anchor, anchorId } : {}),
       };
       const { ghState: _unused, ...rest } = pending;
       void _unused;

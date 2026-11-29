@@ -57,7 +57,7 @@ export type GitHubUser = { id: number; login: string; name: string | null; avata
 export type GitHubEmail = { email: string; verified: boolean; primary: boolean };
 export type Installation = {
   id: number;
-  account: { login: string; type: string; avatar_url: string };
+  account: { login: string; id: number; type: string; avatar_url: string };
   repository_selection: "all" | "selected";
 };
 

@@ -110,6 +110,35 @@ class TrustSurfaceTest(unittest.TestCase):
         self.assertFalse(result.ok)
         self.assertIn(trust_surface.CODE_SETTINGS_KEYS, result.codes)
 
+    def set_source(self, source):
+        def change(payload):
+            payload["extraKnownMarketplaces"]["gtm-base"]["source"] = source
+
+        return self.settings_with(change)
+
+    def test_the_release_branch_or_a_full_commit_passes(self):
+        for name, ref in (("release", "release"), ("commit", "b" * 40)):
+            text = self.set_source({"source": "github", "repo": "brandon-sellers13/gtm-base", "ref": ref})
+            _root, result = self.check(flaw=None, name="ref-" + name, settings_text=text)
+            self.assertTrue(result.ok, (ref, result.codes))
+
+    def test_a_base_made_before_the_release_branch_is_still_trusted(self):
+        # Every base made before 0.6.3 carries forty zeros under `sha`.
+        text = self.set_source({"source": "github", "repo": "brandon-sellers13/gtm-base", "sha": "0" * 40})
+        _root, result = self.check(flaw=None, name="old-zeros", settings_text=text)
+        self.assertTrue(result.ok, result.codes)
+
+    def test_any_other_branch_or_an_extra_field_fails(self):
+        for name, source in (
+            ("main", {"source": "github", "repo": "brandon-sellers13/gtm-base", "ref": "main"}),
+            ("both", {"source": "github", "repo": "brandon-sellers13/gtm-base", "ref": "release", "sha": "a" * 40}),
+            ("path", {"source": "github", "repo": "brandon-sellers13/gtm-base", "ref": "release", "path": "x"}),
+            ("short", {"source": "github", "repo": "brandon-sellers13/gtm-base", "ref": "abc123"}),
+        ):
+            _root, result = self.check(flaw=None, name="bad-" + name, settings_text=self.set_source(source))
+            self.assertFalse(result.ok, name)
+            self.assertIn(trust_surface.CODE_MARKETPLACE_SHA, result.codes, name)
+
     def test_a_moving_reference_instead_of_a_pinned_version_fails(self):
         def change(payload):
             payload["extraKnownMarketplaces"]["gtm-base"]["source"]["sha"] = "main"

@@ -14,13 +14,14 @@ export type Grant = {
   team: boolean;
   id?: number; // the numeric account id
   anchor?: string; // for a teammate: the allowed login whose base let them in
+  anchorId?: number; // that account's numeric id, which is what is checked
 };
 
 export type AccessBody = {
   aud: string;
   cid: string;
   chain: string;
-  grant: Pick<Grant, "gh" | "login" | "team" | "id" | "anchor">;
+  grant: Pick<Grant, "gh" | "login" | "team" | "id" | "anchor" | "anchorId">;
 };
 export type RefreshBody = { aud: string; cid: string; chain: string; gen: number; grant: Grant };
 export type CodeBody = {
@@ -54,7 +55,14 @@ export async function issueTokens(cid: string, chain: string, gen: number, grant
         aud,
         cid,
         chain,
-        grant: { gh: grant.gh, login: grant.login, team: grant.team, id: grant.id, anchor: grant.anchor },
+        grant: {
+          gh: grant.gh,
+          login: grant.login,
+          team: grant.team,
+          id: grant.id,
+          anchor: grant.anchor,
+          anchorId: grant.anchorId,
+        },
       } satisfies AccessBody,
       accessSeconds,
     ),

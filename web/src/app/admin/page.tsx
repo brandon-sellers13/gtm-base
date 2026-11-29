@@ -3,9 +3,9 @@ import { notFound } from "next/navigation";
 import { CleanUrl } from "@/components/CleanUrl";
 import { Header } from "@/components/Header";
 import { isAdmin } from "@/lib/access";
-import { allowedLogins, signupEnabled } from "@/lib/config";
+import { fixedEntries, signupEnabled } from "@/lib/config";
 import { currentSession } from "@/lib/session";
-import { INVITATION_DAYS, NOTE_LIMIT, adminLists } from "@/lib/signup";
+import { INVITATION_DAYS, NOTE_LIMIT, adminLists, recordedFixedIds } from "@/lib/signup";
 import { approveAction, declineAction, removeAction, revokeAction } from "./actions";
 import { CreateInvitation } from "./CreateInvitation";
 
@@ -29,7 +29,7 @@ const STATUS_WORDS = { open: "open", used: "used", revoked: "withdrawn", expired
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ notice?: string }> }) {
   const session = await currentSession();
   // Anyone else sees the same page as for an address that does not exist.
-  if (!session || !isAdmin(session.login, session.team)) notFound();
+  if (!session || !(await isAdmin(session))) notFound();
   const { notice } = await searchParams;
   const enabled = signupEnabled();
   let lists: Awaited<ReturnType<typeof adminLists>> | null = null;
@@ -38,7 +38,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   } catch {
     lists = null;
   }
-  const fixed = [...allowedLogins()].sort();
+  const fixed = [...fixedEntries().values()].sort((a, b) => a.login.localeCompare(b.login));
+  let bound: Awaited<ReturnType<typeof recordedFixedIds>> | null = null;
+  try {
+    bound = await recordedFixedIds();
+  } catch {
+    bound = null;
+  }
 
   return (
     <div>
@@ -167,14 +173,34 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <h2 className="gb-heading gb-section">The server&apos;s fixed list</h2>
         <p className="gb-help mb-4">
           These people can always sign in and are the only ones who can open this page. The list is the
-          ALLOWED_GITHUB_LOGINS setting on the server, so it changes there and not here.
+          ALLOWED_GITHUB_LOGINS setting on the server, so it changes there and not here. Each entry is matched by
+          GitHub&apos;s numeric account id, because a username can be given up and taken by somebody else. An entry
+          written as username:id uses that id. An entry written as a username alone is tied to the account that first
+          signs in with it, and that account is shown here.
         </p>
+        {!bound && (
+          <p className="gb-notice problem mb-4">
+            The record of which account each username is tied to could not be read just now, so it is not shown.
+          </p>
+        )}
         <ul className="gb-docs">
-          {fixed.map((login) => (
-            <li key={login} className="font-bold break-all">
-              {login}
-            </li>
-          ))}
+          {fixed.map((entry) => {
+            const recorded = bound?.[entry.login];
+            return (
+              <li key={entry.login} className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="font-bold break-all">{entry.login}</span>
+                <span className="gb-meta">
+                  {entry.id !== undefined
+                    ? `account ${entry.id}, from the setting`
+                    : recorded
+                      ? `account ${recorded.id}, tied at its first sign-in on ${day(recorded.at)}`
+                      : bound
+                        ? "not tied to an account yet; the first sign-in with this username will be"
+                        : "not shown"}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       </main>
     </div>

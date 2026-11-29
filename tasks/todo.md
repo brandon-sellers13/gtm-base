@@ -90,7 +90,8 @@ tests and the plain-language lint after each unit and merges only when every tes
 - [x] Unit 5 the join skill, setup mode, closing; same-run exemption keyed on the run id
 - [x] Security and correctness review of the four units: 21 findings, all fixed with tests (948 green)
 - [x] Ship 0.2.0, then Brandon runs "set up my company base" for real; write docs/walkthroughs/2026-09-user-one-paste-path.md from that run (Ticked 2026-10-10: shipped long before Release A.)
-- [ ] Release step before a second seat joins: replace the forty-zero pinned id in the settings template with a real one
+- [x] Release step before a second seat joins: replace the forty-zero pinned id in the settings template with a real one (done 2026-11-28 on `claude/fixed-list-ids`: the pin is now `"ref": "release"`, the marketplace's `release` branch)
+  - [ ] Every release from 0.6.3 on: move the `release` branch to the released commit (`git push origin <released commit>:refs/heads/release`). Create it before the web app or plugin carrying this pin makes its first base, or a teammate's Claude Code has nothing to download.
 
 ## Join release-one review fixes (agent record, 2026-09-06)
 
@@ -1997,4 +1998,4 @@ Briefed by the orchestrating session after Brandon signed the company-skills req
 - The security review's high finding: a prepared operation kept on the seat was trusted at approval, so a rewritten file could pass the map's owner role through a "creation" question. Approval now works every change out again from the base and refuses anything that differs from what was shown.
 
 ### 2026-11-28, web sign-up follow-up (from sign-up's security review, PR #48)
-- [ ] Match the server's fixed list (`ALLOWED_GITHUB_LOGINS`) by GitHub's numeric account id, not the username. Today a username someone on the list gives up, and a stranger then registers, signs in as that person. The people let in through sign-up are already matched by id (PR #48). One way: a second setting of ids beside the logins, or the id recorded on first sign-in in the sign-up store and checked from then on. A teammate's anchor is still a login and would follow the same change.
+- [x] (done 2026-11-28 on `claude/fixed-list-ids`: entries may be `login:id`; a plain entry is tied to the account that first signs in with it, recorded in the sign-up store and shown on `/admin`; a teammate's anchor is matched by its account id; the admin page is opened by id) Match the server's fixed list (`ALLOWED_GITHUB_LOGINS`) by GitHub's numeric account id, not the username. Today a username someone on the list gives up, and a stranger then registers, signs in as that person. The people let in through sign-up are already matched by id (PR #48). One way: a second setting of ids beside the logins, or the id recorded on first sign-in in the sign-up store and checked from then on. A teammate's anchor is still a login and would follow the same change.

@@ -48,7 +48,7 @@ async function signIn(request: NextRequest): Promise<NextResponse> {
     // An invitation link's code, set by /api/signup/invite just before this
     // sign-in started. Used up here only if it lets this login in.
     const invitation = request.cookies.get(INVITE_COOKIE)?.value ?? null;
-    const { allowed, team, anchor, invited } = await signInDecision(token, { login: user.login, id: user.id }, invitation);
+    const { allowed, team, anchor, anchorId, invited } = await signInDecision(token, { login: user.login, id: user.id }, invitation);
     if (!allowed) {
       response = NextResponse.redirect(home(invitation ? "invitation-unusable" : "invite-only"));
     } else {
@@ -60,7 +60,7 @@ async function signIn(request: NextRequest): Promise<NextResponse> {
         token,
         expiresAt: Date.now() + expiresInSeconds * 1000,
         id: user.id,
-        ...(team ? { team: true, anchor } : {}),
+        ...(team ? { team: true, anchor, anchorId } : {}),
       });
       // A notice the page ignores: on Netlify, a redirect with no query of its own
       // gets GitHub's code and state carried onto it.

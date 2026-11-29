@@ -130,8 +130,8 @@ check("a malformed code is refused", !(await signup.redeemInvitation("short", ac
   check("removal: let in by invitation, marked as invited", decision.allowed && decision.invited === true);
   await signup.removePerson("LEAVER");
   check("removal: access ends at once", !(await stillAllowed(acct("leaver"))));
-  check("removal: someone let in through sign-up is never an admin", !isAdmin("first-person", false) && isAdmin("boss", false));
-  check("removal: a teammate is never an admin", !isAdmin("boss", true));
+  check("removal: someone let in through sign-up is never an admin", !(await isAdmin(acct("first-person"))) && (await isAdmin(acct("boss"))));
+  check("removal: a teammate is never an admin", !(await isAdmin({ ...acct("boss"), team: true })));
 }
 
 // --- Requests for access ------------------------------------------------------
@@ -166,6 +166,80 @@ check("a malformed code is refused", !(await signup.redeemInvitation("short", ac
     gone = error.code === "gone";
   }
   check("request: deciding twice says it is gone", gone);
+}
+
+// --- The fixed list, matched by GitHub's account id ------------------------------
+//
+// A username on ALLOWED_GITHUB_LOGINS can be given up and taken by a stranger.
+// An entry written as login:id matches only that account. An entry written as
+// a login alone is tied to the account that first signs in with it.
+
+{
+  const as = (login, id, extra = {}) => ({ login, id, ...extra });
+  const tiedTo = async (login) => (await signup.recordedFixedIds())[login]?.id;
+  // The record of tied accounts, made unreadable for a moment.
+  const store = globalThis.__gtmbSmallStore;
+  const breakTheRecord = () => {
+    const get = store.get.bind(store);
+    const has = store.has.bind(store);
+    store.get = (key) => {
+      if (String(key).startsWith("signup/fixed")) throw new Error("the store is down");
+      return get(key);
+    };
+    store.has = (key) => {
+      if (String(key).startsWith("signup/fixed")) throw new Error("the store is down");
+      return has(key);
+    };
+    return () => {
+      delete store.get;
+      delete store.has;
+    };
+  };
+
+  off();
+  process.env.ALLOWED_GITHUB_LOGINS = "boss,owner-a,owner-b:4242,bad:abc,x:1:2,zero:0";
+
+  // The move from today's plain logins: a session that signed in before ids
+  // were checked stays in, and its account becomes the one the login is tied to.
+  check("fixed id: a session from before ids were checked stays in", await stillAllowed(as("owner-a", 7001)));
+  check("fixed id: and the login is now tied to that session's account", (await tiedTo("owner-a")) === 7001);
+  check("fixed id: a session carrying no id at all stays in for a plain entry, as before", await stillAllowed({ login: "owner-a" }));
+  check("fixed id: the same account signs in again, whatever the case of its name", (await signInDecision("t", as("Owner-A", 7001))).allowed);
+
+  // A stranger who takes the username later.
+  check("fixed id: a stranger who took the username cannot sign in", !(await signInDecision("t", as("owner-a", 7002))).allowed);
+  check("fixed id: nor use a session made for that username", !(await stillAllowed(as("owner-a", 7002))));
+  check("fixed id: nor open the admin page", !(await isAdmin(as("owner-a", 7002))) && (await isAdmin(as("owner-a", 7001))));
+
+  // An entry with its id in the setting.
+  check("fixed id: an entry written with an id lets in only that account", (await signInDecision("t", as("owner-b", 4242))).allowed && !(await signInDecision("t", as("owner-b", 4243))).allowed);
+  check("fixed id: and checks it on every request", (await stillAllowed(as("owner-b", 4242))) && !(await stillAllowed(as("owner-b", 4243))));
+  check("fixed id: a session with no id is asked to sign in again for such an entry", !(await stillAllowed({ login: "owner-b" })));
+  check("fixed id: an entry with an id is never written to the record", (await tiedTo("owner-b")) === undefined);
+
+  // Entries that are not a username, or a username and a whole number.
+  check("fixed id: malformed entries are left out", !(await signInDecision("t", as("bad", 1))).allowed && !(await signInDecision("t", as("x", 1))).allowed && !(await signInDecision("t", as("zero", 1))).allowed);
+
+  // Writing the id in later keeps everyone already signed in, if it is theirs.
+  process.env.ALLOWED_GITHUB_LOGINS = "boss,owner-a:7001,owner-b:4242";
+  check("fixed id: writing the tied account's id into the setting keeps the session", await stillAllowed(as("owner-a", 7001)));
+  process.env.ALLOWED_GITHUB_LOGINS = "boss,owner-a:7009,owner-b:4242";
+  check("fixed id: an id in the setting wins over the record", !(await stillAllowed(as("owner-a", 7001))) && (await stillAllowed(as("owner-a", 7009))));
+
+  // When the record cannot be read.
+  process.env.ALLOWED_GITHUB_LOGINS = "boss,owner-a,owner-b:4242,owner-c";
+  const mend = breakTheRecord();
+  check("fixed id, store down: a plain entry nobody has signed in with lets nobody in", !(await signInDecision("t", as("owner-c", 8001))).allowed);
+  check("fixed id, store down: a session already checked stays in", await stillAllowed(as("owner-a", 7001)));
+  check("fixed id, store down: an entry with its id in the setting still works", (await signInDecision("t", as("owner-b", 4242))).allowed);
+  mend();
+  check("fixed id: the refused sign-in tied nobody", (await tiedTo("owner-c")) === undefined);
+
+  // The fixed list applies with sign-up on or off.
+  on();
+  check("fixed id: with sign-up on, the stranger is still refused", !(await signInDecision("t", as("owner-a", 7002))).allowed);
+  off();
+  process.env.ALLOWED_GITHUB_LOGINS = "boss";
 }
 
 console.log(`\n${checks - failed} of ${checks} checks passed.`);

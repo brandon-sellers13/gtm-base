@@ -27,12 +27,15 @@ process.env.ALLOWED_GITHUB_LOGINS = "boss";
 delete process.env.NETLIFY;
 delete process.env.SITE_ID;
 
-// GitHub, stubbed: `bases` names the accounts whose base the signed-in person reaches.
+// GitHub, stubbed: `bases` names the accounts whose base the signed-in person
+// reaches, and `accountIds` gives each account's numeric id (a stranger who
+// takes a username gets a different one).
 let bases = [];
+const accountIds = { joiner: 11, boss: 1 };
 globalThis.fetch = async (url) => {
   const path = new URL(String(url)).pathname;
   if (path === "/user/installations") {
-    return Response.json({ installations: bases.map((login, i) => ({ id: i + 1, account: { login, type: "User", avatar_url: "" }, repository_selection: "all" })) });
+    return Response.json({ installations: bases.map((login, i) => ({ id: i + 1, account: { login, id: accountIds[login] ?? 900 + i, type: "User", avatar_url: "" }, repository_selection: "all" })) });
   }
   const repos = path.match(/^\/user\/installations\/(\d+)\/repositories$/);
   if (repos) {
@@ -84,23 +87,54 @@ on();
   bases = ["joiner"];
   await check("anchor: a teammate on an invited person's base is let in, anchored to that person", async () => {
     const d = await access.signInDecision("t", { login: "mate", id: 12 });
-    return d.allowed && d.team && d.anchor === "joiner";
+    return d.allowed && d.team && d.anchor === "joiner" && d.anchorId === 11;
   });
   bases = ["boss"];
   await check("anchor: a teammate on a fixed-list person's base is anchored to them", async () => {
     const d = await access.signInDecision("t", { login: "mate2", id: 13 });
-    return d.allowed && d.team && d.anchor === "boss";
+    return d.allowed && d.team && d.anchor === "boss" && d.anchorId === 1;
   });
   bases = [];
-  await check("anchor: stays in while the anchor is allowed", () => access.stillAllowed({ login: "mate", id: 12, team: true, anchor: "joiner" }));
+  await check("anchor: stays in while the anchor is allowed", () => access.stillAllowed({ login: "mate", id: 12, team: true, anchor: "joiner", anchorId: 11 }));
   await check("anchor: a teammate with no anchor is refused", async () => !(await access.stillAllowed({ login: "mate", id: 12, team: true })));
   await check("anchor: a teammate whose anchor was never allowed is refused", async () => !(await access.stillAllowed({ login: "mate", id: 12, team: true, anchor: "stranger" })));
   off();
-  await check("anchor: switching sign-up off ends a teammate anchored to an invited person", async () => !(await access.stillAllowed({ login: "mate", id: 12, team: true, anchor: "joiner" })));
-  await check("anchor: but not one anchored to the fixed list", () => access.stillAllowed({ login: "mate2", id: 13, team: true, anchor: "boss" }));
+  await check("anchor: switching sign-up off ends a teammate anchored to an invited person", async () => !(await access.stillAllowed({ login: "mate", id: 12, team: true, anchor: "joiner", anchorId: 11 })));
+  await check("anchor: but not one anchored to the fixed list", () => access.stillAllowed({ login: "mate2", id: 13, team: true, anchor: "boss", anchorId: 1 }));
   on();
   await signup.removePerson("joiner");
-  await check("anchor: removing the anchor ends the teammate's access at once", async () => !(await access.stillAllowed({ login: "mate", id: 12, team: true, anchor: "joiner" })));
+  await check("anchor: removing the anchor ends the teammate's access at once", async () => !(await access.stillAllowed({ login: "mate", id: 12, team: true, anchor: "joiner", anchorId: 11 })));
+}
+
+// --- 7. A teammate's anchor is matched by its account id -----------------------
+
+{
+  // boss was tied to account 1 when the teammate above reached boss's base.
+  bases = ["boss"];
+  accountIds.boss = 666; // a stranger who now holds the username, with bases of their own
+  await check("anchor id: a base on a stranger's account that took an allowed username lets nobody in", async () => {
+    const d = await access.signInDecision("t", { login: "mark", id: 14 });
+    return !d.allowed;
+  });
+  await check("anchor id: a teammate anchored to the stranger's id is refused", async () => !(await access.stillAllowed({ login: "mark", id: 14, team: true, anchor: "boss", anchorId: 666 })));
+  await check("anchor id: one anchored to the real account stays in", () => access.stillAllowed({ login: "mate2", id: 13, team: true, anchor: "boss", anchorId: 1 }));
+  await check("anchor id: one signed in before anchors carried an id is still read by name", () => access.stillAllowed({ login: "mate2", id: 13, team: true, anchor: "boss" }));
+  accountIds.boss = 1;
+
+  // An organization on the fixed list never signs in: it is tied to its
+  // account the first time a teammate reaches one of its bases.
+  process.env.ALLOWED_GITHUB_LOGINS = "boss,acme-org";
+  accountIds["acme-org"] = 500;
+  bases = ["acme-org"];
+  await check("anchor id: an organization on the list is tied to its account at the first teammate", async () => {
+    const d = await access.signInDecision("t", { login: "orgmate", id: 15 });
+    return d.allowed && d.team && d.anchorId === 500 && (await signup.recordedFixedIds())["acme-org"]?.id === 500;
+  });
+  accountIds["acme-org"] = 501;
+  await check("anchor id: and a different account that later takes that name lets nobody in", async () => !(await access.signInDecision("t", { login: "orgmate2", id: 16 })).allowed);
+  accountIds["acme-org"] = 500;
+  process.env.ALLOWED_GITHUB_LOGINS = "boss";
+  bases = [];
 }
 
 // --- 3. GitHub's account id, not the username ----------------------------------

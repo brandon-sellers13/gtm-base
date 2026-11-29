@@ -125,6 +125,25 @@ def _is_forty_hex(value) -> bool:
     return all(character in _SHA_CHARACTERS for character in value)
 
 
+def _pinned(source: dict) -> bool:
+    """Whether the marketplace source names where to download from in one of
+    the two shapes a base may carry, and nothing more.
+
+    From 0.6.3: `ref` set to the repository's `release` branch, which only the
+    repository's owner moves, or to one full commit. Before 0.6.3: `sha` set
+    to forty hex characters, which every older base carries as forty zeros and
+    which is still accepted, so no base made earlier stops being trusted. Any
+    other branch, such as `main`, is refused: it moves with unreleased work.
+    """
+    keys = set(source)
+    if keys == {"source", "repo", "ref"}:
+        ref = source.get("ref")
+        return ref == constants.MARKETPLACE_REF or _is_forty_hex(ref)
+    if keys == {"source", "repo", "sha"}:
+        return _is_forty_hex(source.get("sha"))
+    return False
+
+
 def _settings_codes(root: str) -> Set[str]:
     """Check the file that installs and pins the plugin for a whole team."""
     codes: Set[str] = set()
@@ -157,7 +176,7 @@ def _settings_codes(root: str) -> Set[str]:
             codes.add(CODE_MARKETPLACE_SOURCE)
         if source.get("repo") != constants.MARKETPLACE_REPO:
             codes.add(CODE_MARKETPLACE_REPO)
-        if not _is_forty_hex(source.get("sha")):
+        if not _pinned(source):
             codes.add(CODE_MARKETPLACE_SHA)
 
     if payload.get("enabledPlugins") != {constants.PLUGIN_KEY: True}:
