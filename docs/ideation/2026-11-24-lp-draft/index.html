@@ -1,0 +1,698 @@
+<title>GTM Base Landing Page</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..1000;1,9..40,400..1000&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: full-width bands split by hard ink rules; each band holds a text column beside an illustrated person with live product cards pinned over them. One light world, by choice. */
+:root {
+  --ground: #faf9f6;
+  --surface: #ffffff;
+  --band-cool: #e9edf8;
+  --band-warm: #efece5;
+  --ink: #151515;
+  --ink-mid: #45443f;
+  --ink-quiet: #6b6a64;
+  --rule: #d9d6ce;
+  --source: #3d63dd;
+  --source-tint: #dfe6fb;
+  --resolved: #7c3aed;
+  --resolved-tint: #eee6fd;
+  --ok-tint: #e3f1e6;
+  --ok: #24733a;
+  --due-tint: #f6ecd6;
+  --due: #8a5a00;
+  --display: "DM Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --body: "DM Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --line: 1.5px solid var(--ink);
+  --shadow: 4px 4px 0 var(--ink);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--ground); color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.6; }
+img { max-width: 100%; display: block; }
+a { color: inherit; }
+.wrap { max-width: 1200px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+@media (min-width: 760px) { .wrap { padding-left: max(40px, env(safe-area-inset-left, 0px)); padding-right: max(40px, env(safe-area-inset-right, 0px)); } }
+section, header.top, footer { border-bottom: var(--line); }
+
+/* Type scale */
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; color: var(--ink); }
+h1 { font-size: clamp(40px, 5.6vw, 70px); font-weight: 900; letter-spacing: -0.045em; line-height: 1.02; }
+h2 { font-size: clamp(32px, 4vw, 50px); font-weight: 850; letter-spacing: -0.04em; line-height: 1.05; }
+h3 { font-size: clamp(22px, 2.2vw, 28px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
+.lede { font-size: clamp(18px, 1.6vw, 21px); color: var(--ink-mid); max-width: 36em; margin: 0; }
+p { margin: 0; }
+.eyebrow { font-weight: 800; font-size: 15px; letter-spacing: -0.01em; }
+.accent { color: var(--source); }
+h1 em { font-style: italic; font-weight: 900; letter-spacing: -0.035em; padding-right: 0.04em; }
+.mono { font-family: var(--mono); font-size: 12.5px; letter-spacing: 0; }
+
+/* Draft banner */
+.draft { background: var(--ink); color: var(--ground); font-family: var(--mono); font-size: 12px; text-align: center; padding-block: 8px; }
+
+/* Header */
+header.top { background: var(--ground); position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--ground); }
+.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 14px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; letter-spacing: -0.03em; text-decoration: none; }
+.nav { display: flex; align-items: center; gap: 22px; }
+.nav a.link { text-decoration: none; font-weight: 600; font-size: 15px; }
+.nav a.link:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 860px) { .nav a.link { display: none; } }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 28px; font-weight: 800; font-size: 16px; text-decoration: none; padding: 13px 18px; border: var(--line); border-radius: 0; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); transition: transform .12s ease, box-shadow .12s ease; cursor: pointer; font-family: var(--body); }
+.btn:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--ink); }
+.btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.btn:focus-visible, a:focus-visible { outline: 3px solid var(--source); outline-offset: 3px; }
+.btn.primary { background: var(--source); color: #fff; }
+.btn.small { padding: 8px 14px; font-size: 14px; gap: 10px; box-shadow: 3px 3px 0 var(--ink); }
+.btn svg { flex: none; }
+.ctas { display: flex; flex-wrap: wrap; gap: 16px; }
+
+/* Bands */
+.band { padding-block: clamp(56px, 8vw, 104px); }
+.cool { background: var(--band-cool); }
+.warm { background: var(--band-warm); }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); align-items: center; }
+.split > * { min-width: 0; }
+@media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } }
+.stack { display: flex; flex-direction: column; gap: 22px; }
+
+/* Stage: person + pinned cards */
+.stage { position: relative; min-height: 560px; }
+.stage .person { position: absolute; right: -2%; bottom: 0; height: 100%; width: auto; max-width: 64%; object-fit: contain; object-position: bottom right; }
+.stage .pin { position: absolute; left: 0; width: min(390px, 66%); z-index: 2; }
+.stage .pin.top { top: 6%; }
+.stage .pin.mid { top: 22%; }
+.stage .pin.low { top: auto; bottom: 3%; width: min(440px, 74%); }
+@media (max-width: 900px) {
+  .stage { min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 0; }
+  .stage .person { position: static; height: auto; width: 62%; max-width: 300px; order: 1; }
+  .stage .pin { position: relative; left: auto; top: auto !important; bottom: auto !important; width: 100% !important; max-width: 460px; order: 2; margin-top: -40px; }
+}
+
+/* Cards */
+.card { background: var(--surface); border: var(--line); box-shadow: var(--shadow); border-radius: 0; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: var(--line); background: var(--ground); font-weight: 800; font-size: 14px; }
+.card-head .mono { color: var(--ink-quiet); font-weight: 500; }
+.card-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; font-size: 15px; line-height: 1.5; }
+.dot { width: 12px; height: 12px; border: var(--line); background: var(--source); transform: rotate(45deg); flex: none; }
+.ask { color: var(--ink-mid); }
+.ask b { color: var(--ink); font-weight: 700; }
+.flag { border: var(--line); background: var(--resolved-tint); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.flag .t { font-weight: 800; color: var(--resolved); }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-btn { border: var(--line); background: var(--surface); padding: 5px 10px; font-weight: 700; font-size: 13px; box-shadow: 2px 2px 0 var(--ink); }
+.chip-btn.go { background: var(--ink); color: var(--ground); }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--ink-quiet); font-family: var(--mono); font-size: 12px; }
+.state { display: inline-block; font-family: var(--mono); font-size: 11.5px; font-weight: 700; padding: 2px 8px; border: 1.5px solid currentColor; white-space: nowrap; }
+.state.over { color: var(--resolved); background: var(--resolved-tint); }
+.state.ok { color: var(--ok); background: var(--ok-tint); }
+.state.due { color: var(--due); background: var(--due-tint); }
+.rows { display: flex; flex-direction: column; border: var(--line); }
+.rows > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 12px; }
+.rows > div + div { border-top: 1px solid var(--rule); }
+.rows .doc { font-family: var(--mono); font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.rows .who { color: var(--ink-quiet); font-size: 13px; }
+.quote { border-left: 3px solid var(--ink); padding-left: 12px; font-style: italic; color: var(--ink-mid); }
+.field { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; }
+.field .k { font-family: var(--mono); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-quiet); padding-top: 2px; }
+.ledger { font-family: var(--mono); font-size: 11.5px; color: var(--ink-quiet); border-top: 1px dashed var(--rule); padding-top: 10px; overflow-wrap: anywhere; }
+
+/* Hero */
+.hero { background: var(--band-cool); }
+.hero .split { align-items: center; grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr); }
+.hero .copy { padding-block: clamp(24px, 4vw, 56px); }
+.hero h1 { font-size: clamp(38px, 4.3vw, 58px); }
+.hero h1 .accent { display: block; }
+.hero { padding-top: clamp(40px, 5vw, 64px); }
+.hero .stage { min-height: 620px; }
+.hero { overflow-x: clip; }
+.hero .stage .person { right: -25%; bottom: 0; height: 93%; max-width: none; z-index: 3; }
+.hero .stage .app.pin { top: 14%; left: -14%; width: 76%; z-index: 2; }
+.hero .stage .app-body { padding-right: 34px; }
+.hero .stage .app-bar { padding-right: 44px; }
+@media (max-width: 1200px) and (min-width: 901px) { .hero .stage .person { right: -34%; height: 84%; } .hero .stage .app.pin { width: 80%; } }
+@media (max-width: 900px) { .hero .stage .app-body, .hero .stage .app-bar { padding-right: 14px; } .hero .stage .person { display: none; } .hero .stage .app.pin { margin-top: 8px; } .hero.band { padding-bottom: 48px !important; } }
+@media (max-width: 900px) { .hero .split { grid-template-columns: minmax(0, 1fr); } .hero .stage { min-height: 0; } .hero .stage .person { max-width: 260px; height: auto; } .hero .stage .app.pin { left: auto; right: auto; width: 100%; margin-top: 0; } }
+.app { background: #262624; color: #ecebe4; border: 1.5px solid var(--ink); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", var(--body); font-size: 13.5px; line-height: 1.45; text-align: left; }
+.app p { margin: 0; color: #ecebe4; }
+.app .tool { color: #9c9a92 !important; }
+.app-bar { display: flex; align-items: center; gap: 12px; padding: 9px 12px; background: #1f1e1d; border-bottom: 1px solid #3a3935; font-size: 12px; color: #9c9a92; }
+.app-bar .lights { display: flex; gap: 6px; }
+.app-bar .lights i { width: 10px; height: 10px; border-radius: 50%; background: #ff5f57; }
+.app-bar .lights i:nth-child(2) { background: #febc2e; }
+.app-bar .lights i:nth-child(3) { background: #28c840; }
+.app-bar .ttl { font-weight: 600; color: #ecebe4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-bar .tabchip { margin-left: auto; background: #30302e; border: 1px solid #45443f; border-radius: 6px; padding: 1px 8px; font-weight: 600; color: #ecebe4; }
+.app-body { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.app .you { align-self: flex-end; max-width: 86%; background: #3a3a37; border-radius: 14px; padding: 8px 12px; }
+.app .tool { display: flex; align-items: center; gap: 8px; color: #9c9a92; font-size: 12.5px; }
+.app .tool .ok { color: #8fbf7f; font-weight: 700; }
+.app .ask { background: #30302e; border: 1px solid #45443f; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.app .ask-chip { align-self: flex-start; font-size: 11px; font-weight: 700; color: #f0a184; background: #4a2e24; border-radius: 6px; padding: 2px 8px; }
+.app .ask-q { font-weight: 600; }
+.app .opt { display: flex; gap: 10px; border: 1px solid #45443f; border-radius: 8px; padding: 6px 10px; }
+.app .opt .n { color: #9c9a92; font-variant-numeric: tabular-nums; }
+.app .opt.sel { border-color: #d97757; background: #3b2a22; }
+.app .composer { display: flex; align-items: center; justify-content: space-between; border: 1px solid #45443f; border-radius: 12px; background: #30302e; padding: 7px 7px 7px 12px; color: #8a877d; }
+.app .composer .send { width: 26px; height: 26px; border-radius: 8px; background: #d97757; display: grid; place-items: center; color: #ffffff; }
+
+/* Timeline */
+.timeline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin-top: 48px; }
+@media (max-width: 980px) { .timeline { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .timeline { grid-template-columns: minmax(0, 1fr); } }
+.tl { background: var(--surface); border: var(--line); box-shadow: var(--shadow); padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.tl .when { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--ink-quiet); text-transform: uppercase; letter-spacing: .05em; }
+.tl h3 { font-size: 20px; }
+.tl p { font-size: 15px; color: var(--ink-mid); }
+.tl.bad { background: var(--resolved-tint); }
+.problem-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 72px); align-items: start; }
+.problem-grid > * { min-width: 0; }
+@media (max-width: 900px) { .problem-grid { grid-template-columns: minmax(0, 1fr); } }
+.problem-grid .lede + .lede { margin-top: 18px; }
+
+/* Pillars */
+.pillar-label { display: inline-flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.pillar-label .num { display: inline-grid; place-items: center; width: 28px; height: 28px; border: var(--line); background: var(--surface); box-shadow: 2px 2px 0 var(--ink); }
+.points { display: flex; flex-direction: column; border-top: 1px solid var(--rule); }
+.points > div { padding-block: 16px; border-bottom: 1px solid var(--rule); display: flex; flex-direction: column; gap: 4px; }
+.points b { font-weight: 800; }
+.points span { color: var(--ink-mid); font-size: 16px; }
+.flip .stage { order: -1; }
+@media (max-width: 900px) { .flip .stage { order: 0; } }
+.choice-list { display: flex; flex-direction: column; gap: 10px; }
+.choice-list > div { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 420px) { .choice-list > div { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
+.choice-list span { color: var(--ink-mid); font-size: 14px; }
+.faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; margin-top: 32px; border-top: var(--line); }
+@media (max-width: 800px) { .faq { grid-template-columns: minmax(0, 1fr); } }
+.faq > div { padding-block: 22px; border-bottom: 1px solid var(--rule); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.faq h3 { font-size: 20px; }
+.faq p { color: var(--ink-mid); font-size: 16px; }
+.term { background: #1f1d1a; color: #d9d4ca; border: var(--line); box-shadow: var(--shadow); font-family: var(--mono); font-size: 12.5px; line-height: 1.55; }
+.term p { margin: 0; }
+.term-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #3a3733; color: #a39e94; font-size: 11.5px; }
+.term .dots i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #4a4640; margin-right: 5px; }
+.term-body { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.term .u { color: #ffffff; }
+.term .pr { color: #d97757; margin-right: 8px; }
+.term .b { color: #8fbf7f; margin-right: 8px; }
+.term .b.warn { color: #d97757; }
+.term b { color: #ffffff; font-weight: 700; }
+.term .opts { border: 1px solid #3a3733; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; color: #a39e94; }
+.term .opts .sel { color: #d97757; }
+.selector { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(28px, 4vw, 56px); align-items: start; margin-top: 36px; }
+.selector > * { min-width: 0; }
+.tabs { display: flex; flex-direction: column; gap: 10px; }
+.tab { text-align: left; font: inherit; color: inherit; background: transparent; border: 1.5px solid transparent; border-bottom-color: var(--rule); padding: 16px 18px; cursor: pointer; display: flex; flex-direction: column; gap: 8px; transition: background .15s ease, box-shadow .15s ease; }
+.tab:hover { background: rgba(255,255,255,.5); }
+.tab .tab-h { font-family: var(--display); font-size: clamp(18px, 1.7vw, 22px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; color: var(--ink-quiet); text-wrap: balance; }
+.tab .tab-body { display: none; flex-direction: column; gap: 10px; color: var(--ink-mid); font-size: 16px; line-height: 1.55; }
+.tab .tab-pt b { color: var(--ink); font-weight: 800; }
+.tab[aria-selected="true"] { background: var(--surface); border: var(--line); box-shadow: var(--shadow); }
+.tab[aria-selected="true"] .tab-h { color: var(--ink); font-size: clamp(20px, 2vw, 26px); }
+.tab[aria-selected="true"] .tab-body { display: flex; }
+.tab[aria-selected="true"] .num { background: var(--ink); color: var(--ground); }
+.tab:focus-visible { outline: 3px solid var(--source); outline-offset: 3px; }
+.panels .stage { min-height: 600px; }
+@media (max-width: 900px) { .selector { grid-template-columns: minmax(0, 1fr); } .panels .stage { min-height: 0; } }
+@media (prefers-reduced-motion: reduce) { .tab { transition: none; } }
+/* Pillars stepper */
+.psteps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 44px; border: var(--line); background: var(--surface); box-shadow: var(--shadow); }
+.pstep { font: inherit; text-align: left; background: transparent; border: 0; padding: 0; cursor: pointer; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; color: var(--ink-quiet); font-weight: 800; font-size: 15px; }
+.pstep .bar { grid-column: 1 / -1; height: 5px; background: var(--rule); border: 1px solid var(--ink); position: relative; overflow: hidden; }
+.pstep .bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--source); }
+.pstep .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border: var(--line); font-size: 13px; flex: none; }
+.pstep[aria-selected="true"] { color: var(--ink); }
+.pstep[aria-selected="true"] .num { background: var(--ink); color: var(--ground); }
+.pstep.done .bar i { width: 100%; }
+.pstep:hover { color: var(--ink); }
+.pstep:focus-visible { outline: 3px solid var(--source); outline-offset: 3px; }
+.pgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(24px, 4vw, 56px); align-items: center; margin-top: 28px; }
+.pgrid > * { min-width: 0; }
+.pgrid .stage { min-height: 560px; }
+.ptext { display: flex; flex-direction: column; gap: 14px; }
+.ptext[hidden] { display: none; }
+.ptext-h { font-size: clamp(24px, 2.6vw, 34px); font-weight: 850; letter-spacing: -0.035em; line-height: 1.1; text-wrap: balance; }
+.ptext-lede { color: var(--ink-mid); font-size: 17px; }
+.ptext-pt { color: var(--ink-mid); font-size: 16px; }
+.ptext-pt b { color: var(--ink); }
+.pgrid { align-items: start; margin-top: 72px; }
+.pgrid .stage .person { height: 94%; }
+.ptexts { padding-top: 30px; }
+.ptext-k { display: none; }
+.pgrid .stage { min-height: 520px; }
+.pgrid .stage .pin.low { top: 6%; bottom: auto; width: min(350px, 62%); }
+.pgrid .stage[data-panel="3"] .person { right: -14%; }
+#how { overflow-x: clip; }
+@media (max-width: 900px) {
+  .psteps { display: none; }
+  .pgrid { display: flex; flex-direction: column; margin-top: 8px; }
+  .ptexts, .pgrid .panels { display: contents; }
+  .ptexts { padding-top: 0; }
+  .pgrid .ptext, .pgrid .ptext[hidden] { display: flex !important; margin-top: 48px; }
+  .pgrid .stage, .pgrid .stage[hidden] { display: flex !important; min-height: 0; margin-top: 20px; }
+  .pgrid .stage .person { display: none; }
+  .pgrid .stage .pin { margin-top: 0; }
+  .ptext-k { display: inline-flex; }
+  .ptext-h { font-size: 26px; }
+  .pgrid [data-panel="1"].ptext { order: 1; margin-top: 24px; } .pgrid [data-panel="1"].stage { order: 2; }
+  .pgrid [data-panel="2"].ptext { order: 3; } .pgrid [data-panel="2"].stage { order: 4; }
+  .pgrid [data-panel="3"].ptext { order: 5; } .pgrid [data-panel="3"].stage { order: 6; }
+  .pgrid [data-panel="4"].ptext { order: 7; } .pgrid [data-panel="4"].stage { order: 8; }
+}
+@media (max-width: 700px) { .psteps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; padding-bottom: 6px; margin-top: 32px; } .pstep { font-size: 14px; line-height: 1.25; } }
+.reveal { background: var(--band-warm); color: var(--ink); }
+.reveal h2 { color: var(--ink); font-size: clamp(32px, 4.2vw, 52px); }
+.reveal .eyebrow { color: var(--ink-quiet); }
+.reveal .lede { color: var(--ink-mid); }
+.flow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.25fr) auto minmax(0, 1fr); gap: 16px; align-items: center; margin-top: 44px; }
+.flow-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.flow-k { font-family: var(--mono); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-quiet); }
+.flow-card { background: var(--surface); color: var(--ink); border: 1.5px solid var(--ink); box-shadow: 4px 4px 0 var(--source); padding: 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+.flow-card .src, .flow-card .user { border: 1.5px solid var(--ink); padding: 4px 10px; font-weight: 700; font-size: 14px; background: var(--ground); }
+.flow-card .user { background: var(--source-tint); }
+.flow-card.core { flex-direction: column; flex-wrap: nowrap; gap: 10px; box-shadow: 6px 6px 0 var(--resolved); }
+.core-head { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; letter-spacing: -0.02em; }
+.flow-card.core ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.flow-card.core li { font-size: 15px; padding-left: 18px; position: relative; }
+.flow-card.core li::before { content: ""; position: absolute; left: 0; top: .55em; width: 8px; height: 8px; background: var(--source); }
+.flow-card .what { border: 1.5px solid var(--ink); padding: 4px 10px; font-weight: 800; font-size: 14px; background: var(--resolved-tint); }
+.flow-sub { width: 100%; font-family: var(--mono); font-size: 11px; color: var(--ink-quiet); text-transform: uppercase; letter-spacing: .05em; margin-top: 4px; }
+.flow-arrow { color: var(--ink); display: flex; justify-content: center; }
+@media (max-width: 900px) {
+  .flow { grid-template-columns: minmax(0, 1fr); }
+  .flow-arrow svg { transform: rotate(90deg); }
+}
+.solo { display: flex; justify-content: center; }
+.solo .card { width: min(440px, 100%); }
+.soon { font-family: var(--mono); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 2px 8px; border: 1.5px solid var(--resolved); color: var(--resolved); background: var(--resolved-tint); }
+.skill-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.flip .solo { order: -1; }
+@media (max-width: 900px) { .flip .solo, .flip .stage { order: 1; } }
+
+
+/* Base table */
+.tablebox { overflow-x: auto; border: var(--line); box-shadow: var(--shadow); background: var(--surface); margin-top: 40px; }
+table { border-collapse: collapse; width: 100%; min-width: 720px; font-size: 15px; }
+th, td { text-align: left; padding: 13px 16px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-family: var(--mono); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-quiet); background: var(--ground); border-bottom: var(--line); }
+tr:last-child td { border-bottom: 0; }
+td.doc { font-family: var(--mono); font-weight: 700; font-size: 13.5px; }
+td.num { font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+td .sub { display: block; color: var(--ink-quiet); font-size: 13.5px; }
+.note { color: var(--ink-quiet); font-size: 14px; margin-top: 14px; }
+
+/* Compare */
+.compare th:not(:first-child), .compare td:not(:first-child) { text-align: center; }
+.compare td:first-child { font-weight: 700; max-width: 300px; }
+.compare th.us, .compare td.us { background: var(--source-tint); }
+.y, .n, .p { font-weight: 800; font-size: 14px; white-space: nowrap; }
+.y { color: var(--ok); } .n { color: var(--ink-quiet); } .p { color: var(--due); }
+.lines { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 32px; }
+@media (max-width: 900px) { .lines { grid-template-columns: minmax(0, 1fr); } }
+.lines blockquote { margin: 0; background: var(--surface); border: var(--line); padding: 18px; font-weight: 700; font-size: 17px; line-height: 1.4; letter-spacing: -0.01em; }
+
+/* Honest section */
+.honest { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 40px; }
+@media (max-width: 900px) { .honest { grid-template-columns: minmax(0, 1fr); } }
+.honest > div { border: var(--line); background: var(--surface); padding: 20px; display: flex; flex-direction: column; gap: 8px; }
+.honest h3 { font-size: 20px; }
+.honest p { color: var(--ink-mid); font-size: 15.5px; }
+
+/* Steps */
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin-top: 44px; border: var(--line); background: var(--surface); box-shadow: var(--shadow); }
+.steps > div { padding: 24px; display: flex; flex-direction: column; gap: 10px; }
+.steps > div + div { border-left: var(--line); }
+@media (max-width: 900px) { .steps { grid-template-columns: minmax(0, 1fr); } .steps > div + div { border-left: 0; border-top: var(--line); } }
+.steps .n2 { font-family: var(--mono); font-weight: 700; font-size: 12.5px; color: var(--source); }
+.steps p { color: var(--ink-mid); font-size: 15.5px; }
+
+/* Closing */
+.closing { background: var(--ink); color: var(--ground); }
+.closing h2 { color: var(--ground); }
+.closing .lede { color: #c9c6bd; }
+.closing .btn { box-shadow: 4px 4px 0 var(--source); border-color: var(--ground); }
+.closing .btn:hover { box-shadow: 6px 6px 0 var(--source); }
+footer { background: var(--band-warm); }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; padding-block: 32px; font-size: 14px; color: var(--ink-mid); }
+
+@media (prefers-reduced-motion: reduce) { .btn, .btn:hover { transition: none; transform: none; } }
+</style>
+
+<div class="draft">This is a draft landing page for review, dated 24 Nov 2026, and the company, people, and documents on it are examples.</div>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="GTM Base home">
+      <svg width="30" height="30" viewBox="0 0 120 120" aria-hidden="true"><rect x="34" y="6" width="80" height="80" fill="#dfe6fb" stroke="#151515" stroke-width="7"/><rect x="20" y="20" width="80" height="80" fill="#9db0ee" stroke="#151515" stroke-width="7"/><rect x="6" y="34" width="80" height="80" fill="#3d63dd" stroke="#151515" stroke-width="7"/></svg>
+      GTM Base
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a class="link" href="#problem">The problem</a>
+      <a class="link" href="#how">How it works</a>
+      <a class="link" href="#compare">Compare</a>
+      <a class="btn small primary" href="#start">Book a base review <svg width="18" height="12" viewBox="0 0 18 12" aria-hidden="true"><path d="M0 6h16M11 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- HERO -->
+<section class="hero band" style="padding-bottom:0">
+  <div class="wrap split">
+    <div class="copy stack">
+      <h1>Your AI is working from <span class="accent">what <em>used to</em> be true.</span></h1>
+      <p class="lede">GTM Base keeps every agent on your go-to-market team working from what is true today.</p>
+      <div class="ctas">
+        <a class="btn primary" href="#start">Book a base review <svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M0 7h20M14 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a>
+        <a class="btn" href="#how">See how it works <svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M0 7h20M14 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a>
+      </div>
+    </div>
+    <div class="stage">
+      <img class="person" src="img/hero.webp" alt="Illustration of a head of marketing reading a draft on her laptop, one eyebrow raised.">
+      <div class="app pin" role="figure" aria-label="Example: a Claude Code session in the Claude desktop app pausing before it writes">
+        <div class="app-bar"><span class="lights"><i></i><i></i><i></i></span><span class="ttl">Launch email for the Teams plan</span><span class="tabchip">Code</span></div>
+        <div class="app-body">
+          <p class="you">Write the launch email for the new Teams plan.</p>
+          <p class="tool"><span class="ok">&#10003;</span>Read the approved versions for this task</p>
+          <div class="ask">
+            <span class="ask-chip">GTM Base</span>
+            <p class="ask-q">Your customer profile in Notion was overtaken on Nov 18, when the pricing review moved you to teams of 50 to 500. How should I handle it before I write?</p>
+            <p class="opt sel"><span class="n">1</span>Fix it first</p>
+            <p class="opt"><span class="n">2</span>Use it as is</p>
+            <p class="opt"><span class="n">3</span>It already says this</p>
+          </div>
+          <div class="composer"><span>Reply to Claude</span><span class="send" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 10V2M2.5 5.5 6 2l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PROBLEM -->
+<section class="band" id="problem">
+  <div class="wrap">
+    <div class="problem-grid">
+      <div class="stack">
+        <p class="eyebrow">The problem</p>
+        <h2>Your AI agents and your team produce work that's off-message and off-brand.</h2>
+      </div>
+      <p class="lede">When your emails, ads, decks, and landing pages come back off-message or off-brand, it usually traces back to one of four things.</p>
+    </div>
+    <div class="timeline" aria-label="Four reasons the work drifts">
+      <div class="tl"><span class="when">Cause 1</span><h3>"Which version is the real one?"</h3><p>Nobody knows which of the three copies of the messaging and the brand guide is approved, and neither does the agent.</p></div>
+      <div class="tl"><span class="when">Cause 2</span><h3>"I don't know where it got that."</h3><p>An agent builds a deck or an email from your brand and messaging standards, but nobody knows where the version it used lives.</p></div>
+      <div class="tl"><span class="when">Cause 3</span><h3>"Everyone runs the process their own way."</h3><p>Every launch runs on someone's own prompts, so the work changes depending on who ran it.</p></div>
+      <div class="tl bad"><span class="when">Cause 4</span><h3>"I said this in the pricing review."</h3><p>The founder decided something on Tuesday, but the documents still say the old thing and the agents keep using them.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- SOLUTION -->
+<section class="band reveal" id="solution">
+  <div class="wrap">
+    <div class="stack" style="max-width:880px">
+      <p class="eyebrow">The solution</p>
+      <h2>GTM Base shows your AI agents which context to use, where it lives, and which process to follow.</h2>
+      <p class="lede">Your messaging, customer profiles, brand rules, and processes stay where they are, and GTM Base decides which version of each one your team and your agents use, then keeps that version current.</p>
+    </div>
+    <div class="flow" role="figure" aria-label="Diagram: your standards flow through GTM Base to your team and your agents">
+      <div class="flow-col">
+        <span class="flow-k">Your standards</span>
+        <div class="flow-card">
+          <span class="what">Messaging</span><span class="what">Customer profiles</span><span class="what">Brand rules</span><span class="what">Processes</span>
+          <span class="flow-sub">wherever they live today</span>
+          <span class="src">Notion</span><span class="src">Google Docs</span><span class="src">Obsidian</span><span class="src">Google Drive</span><span class="src">Google Sheets</span>
+        </div>
+      </div>
+      <div class="flow-arrow" aria-hidden="true"><svg viewBox="0 0 48 16" width="48" height="16"><path d="M0 8h44M37 1l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg></div>
+      <div class="flow-col">
+        <span class="flow-k">Approved and updated</span>
+        <div class="flow-card core">
+          <span class="core-head"><svg width="22" height="22" viewBox="0 0 120 120" aria-hidden="true"><rect x="34" y="6" width="80" height="80" fill="#dfe6fb" stroke="#151515" stroke-width="7"/><rect x="20" y="20" width="80" height="80" fill="#9db0ee" stroke="#151515" stroke-width="7"/><rect x="6" y="34" width="80" height="80" fill="#3d63dd" stroke="#151515" stroke-width="7"/></svg>GTM Base</span>
+          <ul>
+            <li>Everything has an owner.</li>
+            <li>Every change gets approved.</li>
+            <li>Every process has one approved way to run.</li>
+            <li>Every decision flags what it makes wrong.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="flow-arrow" aria-hidden="true"><svg viewBox="0 0 48 16" width="48" height="16"><path d="M0 8h44M37 1l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg></div>
+      <div class="flow-col">
+        <span class="flow-k">Who uses it</span>
+        <div class="flow-card">
+          <span class="user">Your team</span>
+          <span class="flow-sub">and your agents in</span>
+          <span class="user">Claude Code</span><span class="user">Claude chat</span><span class="user">Cowork</span><span class="user">ChatGPT</span><span class="user">Antigravity</span><span class="user">Kimi Code</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="band cool" id="how">
+  <div class="wrap">
+    <div class="stack">
+      <p class="eyebrow">How it works</p>
+      <h2>Four things keep the work on message and on brand.</h2>
+    </div>
+    <div class="stepper" data-auto="7000">
+      <div class="psteps" role="tablist" aria-label="How GTM Base works">
+        <button class="pstep" role="tab" id="tab-1" aria-selected="true" aria-controls="ptext-1" tabindex="0"><span class="bar"><i></i></span><span class="num">1</span><span class="pstep-l">Messaging and brand</span></button>
+        <button class="pstep" role="tab" id="tab-2" aria-selected="false" aria-controls="ptext-2" tabindex="-1"><span class="bar"><i></i></span><span class="num">2</span><span class="pstep-l">Processes</span></button>
+        <button class="pstep" role="tab" id="tab-3" aria-selected="false" aria-controls="ptext-3" tabindex="-1"><span class="bar"><i></i></span><span class="num">3</span><span class="pstep-l">Every agent uses it</span></button>
+        <button class="pstep" role="tab" id="tab-4" aria-selected="false" aria-controls="ptext-4" tabindex="-1"><span class="bar"><i></i></span><span class="num">4</span><span class="pstep-l">It stays current</span></button>
+      </div>
+      <div class="pgrid">
+        <div class="ptexts">
+          <div class="ptext" role="tabpanel" id="ptext-1" aria-labelledby="tab-1" data-panel="1"><span class="pillar-label ptext-k"><span class="num">1</span>Messaging and brand</span><h3 class="ptext-h">Everything your team ships looks and sounds like the same company.</h3><p class="ptext-lede">Your customer profile, positioning, messaging, voice, and brand rules each live in one approved document with one owner, so all of your materials are on brand and on message.</p><p class="ptext-pt"><b>You don't have to move anything.</b> Your documents stay in Notion, Google Docs, Obsidian, or wherever they live now, and each owner marks which version is approved.</p></div>
+          <div class="ptext" role="tabpanel" id="ptext-2" aria-labelledby="tab-2" data-panel="2" hidden><span class="pillar-label ptext-k"><span class="num">2</span>Processes</span><h3 class="ptext-h">Your team and your agents run the same approved process every time, so you know what you'll get.</h3><p class="ptext-lede">Launching a campaign, building a sequence, and writing a brief each follow one approved set of steps, whether a person or an agent does the work.</p></div>
+          <div class="ptext" role="tabpanel" id="ptext-3" aria-labelledby="tab-3" data-panel="3" hidden><span class="pillar-label ptext-k"><span class="num">3</span>Every agent uses it</span><h3 class="ptext-h">Your agents start in the right place without being told where to look.</h3><p class="ptext-lede">Before an agent builds a deck or an email, it reads a map of where your approved documents live, so it reaches for those first instead of whatever it finds in Gmail or an old folder.</p></div>
+          <div class="ptext" role="tabpanel" id="ptext-4" aria-labelledby="tab-4" data-panel="4" hidden><span class="pillar-label ptext-k"><span class="num">4</span>It stays current</span><h3 class="ptext-h">Decide something once, and every agent hears about it.</h3><p class="ptext-lede">Tell GTM Base what changed, in a sentence or with the meeting notes, and it flags every document the decision makes wrong and drafts the fix for the owner to approve. Until the owner does, any agent about to use the old version stops and asks first.</p><p class="ptext-pt"><b>You can always see why a document says what it says.</b> The ledger records every change, the decision behind it, and who approved it.</p></div>
+        </div>
+        <div class="panels">
+<div class="stage" data-panel="1">
+      <img class="person" src="img/meeting.webp" alt="Illustration of a founder pointing with a marker toward a list of approved documents.">
+      <div class="card pin top" role="figure" aria-label="Example: the approved documents in a base">
+        <div class="card-head"><span>Approved versions</span><span class="mono">fieldnote</span></div>
+        <div class="card-body">
+          <div class="rows">
+            <div><span><b>Positioning</b> <span class="who">· Notion · Tom</span></span><span class="state ok">Approved</span></div>
+            <div><span><b>Messaging</b> <span class="who">· Google Drive · Priya</span></span><span class="state ok">Approved</span></div>
+            <div><span><b>Brand guide</b> <span class="who">· Notion · Mei</span></span><span class="state ok">Approved</span></div>
+            <div><span><b>Customer profile</b> <span class="who">· Notion · Priya</span></span><span class="state ok">Approved</span></div>
+          </div>
+          <p class="ledger">Each document has one owner, who approves every change to it.</p>
+        </div>
+      </div>
+    </div>
+<div class="stage" data-panel="2" hidden>
+      <img class="person" src="img/ops.webp" alt="Illustration of a marketing operations lead checking off the steps of a process on a tablet.">
+      <div class="card pin top" role="figure" aria-label="Example: an approved process for launching a campaign">
+        <div class="card-head"><span>Approved process: Launch a campaign</span></div>
+        <div class="card-body">
+          <ol class="skill-steps">
+            <li>Write the brief from the approved positioning.</li>
+            <li>Draft the copy from the approved messaging.</li>
+            <li>Check every asset against the brand rules.</li>
+            <li>Send it to the owner for review.</li>
+          </ol>
+          <div class="meta"><span>approved by: priya</span><span>version: 3</span></div>
+        </div>
+      </div>
+    </div>
+<div class="stage" data-panel="3" hidden>
+      <img class="person" src="img/writer.webp" alt="Illustration of a content marketer with a laptop on her knees, starting a session.">
+      <div class="card pin low" role="figure" aria-label="Example: an agent session starting from the approved versions">
+        <div class="card-head"><span style="display:flex;gap:9px;align-items:center"><span class="dot"></span>Session started</span><span class="mono">fieldnote-base</span></div>
+        <div class="card-body">
+          <p class="ask">You asked: <b>Build the deck for Thursday's webinar.</b></p>
+          <p>I'll work from the approved positioning, messaging, and brand guide.</p>
+          <div class="meta"><span>positioning: notion</span><span>messaging: drive</span><span>brand guide: notion</span></div>
+        </div>
+      </div>
+    </div>
+<div class="stage" data-panel="4" hidden>
+      <img class="person" src="img/owner.webp" alt="Illustration of a marketing executive approving a change on his phone.">
+      <div class="card pin top" role="figure" aria-label="Example: a decision, the documents it flagged, and a change waiting for its owner">
+        <div class="card-head"><span>Decision</span><span class="mono">nov 18 · marcus</span></div>
+        <div class="card-body">
+          <p class="quote">We sell to teams of 50 to 500.</p>
+          <div class="rows">
+            <div><span><b>Customer profile</b></span><span class="state over">Overtaken</span></div>
+            <div><span><b>Positioning</b></span><span class="state over">Overtaken</span></div>
+            <div><span><b>Messaging</b></span><span class="state over">Overtaken</span></div>
+          </div>
+          <div class="field"><span class="k">Proposed</span><span>The positioning now names teams of 50 to 500 as the primary segment.</span></div>
+          <div class="choices"><span class="chip-btn go">Accept</span><span class="chip-btn">Discard</span></div>
+          <p class="ledger">Only Tom, who owns the positioning, can accept this change.</p>
+        </div>
+      </div>
+    </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WHAT A BASE LOOKS LIKE -->
+<section class="band">
+  <div class="wrap">
+    <div class="problem-grid">
+      <div class="stack">
+        <p class="eyebrow">What a base looks like</p>
+        <h2>You always know which documents your agents can rely on.</h2>
+      </div>
+      <p class="lede">Your documents stay where they already live, and GTM Base keeps track of who owns each one, when it was last approved, and whether a decision has made it wrong.</p>
+    </div>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th>Document</th><th>Lives in</th><th>Owner</th><th>Last approved</th><th>State</th></tr></thead>
+        <tbody>
+          <tr><td><b>Customer profile</b></td><td>Notion</td><td>Priya</td><td class="num">2026-10-02</td><td><span class="state over">Overtaken</span></td></tr>
+          <tr><td><b>Positioning</b></td><td>Notion</td><td>Tom</td><td class="num">2026-11-19</td><td><span class="state ok">Current</span></td></tr>
+          <tr><td><b>Messaging</b></td><td>Google Drive</td><td>Priya</td><td class="num">2026-09-14</td><td><span class="state due">Due for review</span></td></tr>
+          <tr><td><b>Brand guide</b></td><td>Notion</td><td>Mei</td><td class="num">2026-11-03</td><td><span class="state ok">Current</span></td></tr>
+          <tr><td><b>Metric definitions</b></td><td>Google Sheets</td><td>Jordan</td><td class="num">2026-08-28</td><td><span class="state due">Due for review</span></td></tr>
+          <tr><td><b>Outbound playbook</b></td><td>Google Drive</td><td>Jordan</td><td class="num">2026-11-18</td><td><span class="state ok">Current</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">"Due for review" appears after 30 days. Only "Overtaken" stops an agent.</p>
+  </div>
+</section>
+
+<!-- COMPARE -->
+<section class="band cool" id="compare">
+  <div class="wrap">
+    <div class="problem-grid">
+      <div class="stack">
+        <p class="eyebrow">Where it fits</p>
+        <h2>Your context stays where it lives, and GTM Base governs it.</h2>
+      </div>
+      <p class="lede">Your context already lives in Notion, Google Docs, Obsidian, and a handful of other places, and GTM Base adds what none of them have: an owner for every document, approval for every change, and a flag the moment a decision makes a document wrong.</p>
+    </div>
+    <div class="tablebox">
+      <table class="compare">
+        <thead><tr><th>What you need</th><th>Notion</th><th>Guru</th><th>Tana</th><th class="us">GTM Base</th></tr></thead>
+        <tbody>
+          <tr><td>Agents pick up your context on their own</td><td><span class="y">Yes</span></td><td><span class="y">Yes</span></td><td><span class="p">Inside Tana</span></td><td class="us"><span class="y" style="white-space:normal">Claude Code, Claude chat, Cowork, ChatGPT, Antigravity and Kimi Code</span></td></tr>
+          <tr><td>You know which version is approved and who owns it</td><td><span class="p">Business plan</span></td><td><span class="y">Yes</span></td><td><span class="n">Not stated</span></td><td class="us"><span class="y">Yes</span></td></tr>
+          <tr><td>You find out which documents a decision made wrong</td><td><span class="n">No</span></td><td><span class="n">No</span></td><td><span class="p">Partly</span></td><td class="us"><span class="y">Yes</span></td></tr>
+          <tr><td>Your agents stop before using an out-of-date document</td><td><span class="n">No</span></td><td><span class="n">No</span></td><td><span class="n">No</span></td><td class="us"><span class="y">Yes</span></td></tr>
+          <tr><td>The fix is drafted for the owner, with the evidence</td><td><span class="n">No</span></td><td><span class="n">No</span></td><td><span class="y">Yes</span></td><td class="us"><span class="y">Yes</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">These entries come from each company's public pages as of November 2026, and Tana's come from its marketing pages only.</p>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="band" id="faq">
+  <div class="wrap">
+    <div class="stack">
+      <p class="eyebrow">Questions</p>
+      <h2>You keep the tools your team already uses.</h2>
+    </div>
+    <div class="faq">
+      <div><h3>Do we have to move our documents out of Notion or Google Docs?</h3><p>No, your documents stay where they are, and your team keeps editing them there. GTM Base keeps track of which version is approved, who owns it, and when a decision has made it wrong.</p></div>
+      <div><h3>Is GTM Base another place to write and store documents?</h3><p>It isn't. You keep writing in Notion, Google Docs, or Obsidian, and GTM Base works on top of them as the layer that decides which version your agents use.</p></div>
+      <div><h3>How does it work with the tools we already have?</h3><p>Each document stays in its tool, and GTM Base links to it, records its owner and its approved version, and gives your agents a map of where every approved version lives.</p></div>
+      <div><h3>Will it change how my team writes and edits?</h3><p>It won't. People write and edit where they always have, and the only new step is that a change to an approved document goes to its owner before your agents use it.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- START -->
+<section class="band warm" id="start">
+  <div class="wrap">
+    <div class="stack">
+      <p class="eyebrow">How you start</p>
+      <h2>You can have a working base in an afternoon.</h2>
+    </div>
+    <div class="steps">
+      <div><span class="n2">STEP 1</span><h3>Point it at where your documents live</h3><p>It finds the versions you have, and each owner marks the approved one.</p></div>
+      <div><span class="n2">STEP 2</span><h3>Name an owner for each document</h3><p>Only that person can accept a change to it.</p></div>
+      <div><span class="n2">STEP 3</span><h3>Keep working the way you do</h3><p>When something is decided, say "record a context change."</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- CLOSING -->
+<section class="band closing">
+  <div class="wrap stack" style="align-items:flex-start">
+    <h2>Which version is your AI using right now?</h2>
+    <p class="lede">Bring your decks and your last three meeting transcripts. In thirty minutes you'll see how many versions you have.</p>
+    <div class="ctas"><a class="btn primary" href="#start">Book a base review <svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M0 7h20M14 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span style="display:flex;align-items:center;gap:10px;font-weight:800;color:var(--ink)"><svg width="22" height="22" viewBox="0 0 120 120" aria-hidden="true"><rect x="34" y="6" width="80" height="80" fill="#dfe6fb" stroke="#151515" stroke-width="7"/><rect x="20" y="20" width="80" height="80" fill="#9db0ee" stroke="#151515" stroke-width="7"/><rect x="6" y="34" width="80" height="80" fill="#3d63dd" stroke="#151515" stroke-width="7"/></svg>GTM Base</span>
+    <span>GTM Base keeps every agent on your team working from the approved, current version.</span>
+  </div>
+</footer>
+<script>
+(function () {
+  var g = document.querySelector('.stepper');
+  if (!g) return;
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var tabs = Array.prototype.slice.call(g.querySelectorAll('.pstep'));
+  var auto = parseInt(g.getAttribute('data-auto') || '0', 10);
+  var timer = null, stopped = false, idx = 0;
+  var phone = window.matchMedia ? window.matchMedia('(max-width: 900px)') : { matches: false };
+  if (phone.addEventListener) phone.addEventListener('change', function () { if (phone.matches) clearTimeout(timer); });
+  function show(i, focus) {
+    idx = i;
+    tabs.forEach(function (t, j) {
+      var on = j === i;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+      t.classList.toggle('done', j < i);
+      g.querySelectorAll('[data-panel="' + (j + 1) + '"]').forEach(function (p) { p.hidden = !on; });
+      var bar = t.querySelector('.bar i');
+      if (bar) { bar.style.transition = 'none'; bar.style.width = j < i ? '100%' : '0'; }
+    });
+    if (focus) tabs[i].focus();
+    clearTimeout(timer);
+    var cur = tabs[i].querySelector('.bar i');
+    if (stopped || reduce || !auto || phone.matches) { if (cur) cur.style.width = '100%'; return; }
+    if (cur) { void cur.offsetWidth; cur.style.transition = 'width ' + auto + 'ms linear'; cur.style.width = '100%'; }
+    timer = setTimeout(function () { show((idx + 1) % tabs.length); }, auto);
+  }
+  function stop() { stopped = true; clearTimeout(timer); }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { stop(); show(i); });
+    t.addEventListener('keydown', function (e) {
+      var j = null;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') j = (i + 1) % tabs.length;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') j = (i - 1 + tabs.length) % tabs.length;
+      if (j !== null) { e.preventDefault(); stop(); show(j, true); }
+    });
+  });
+  // Start playing only once the section scrolls into view, so the first pillar is not skipped before anyone sees it.
+  if ('IntersectionObserver' in window && auto && !reduce) {
+    show(0); clearTimeout(timer);
+    var cur0 = tabs[0].querySelector('.bar i'); if (cur0) { cur0.style.transition = 'none'; cur0.style.width = '0'; }
+    var io = new IntersectionObserver(function (es) {
+      if (es[0].isIntersecting) { io.disconnect(); if (!stopped) show(idx); }
+    }, { threshold: 0.35 });
+    io.observe(g);
+  } else { show(0); }
+})();
+</script>
+

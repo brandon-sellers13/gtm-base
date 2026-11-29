@@ -1,6 +1,7 @@
 import { CopyButton } from "./CopyButton";
 
-// C5: how to use one base from Claude or ChatGPT, shown on that base's page.
+// C5: how to use one base from Claude, ChatGPT, Antigravity or Kimi Code, shown
+// on that base's page.
 // The instruction names this base exactly, so a conversation in the Project
 // binds to it and to nothing else. The steps follow what the connector spike
 // found on 2026-11-26 (docs/plans/2026-11-26-001-feat-chat-connector-plan.md).
@@ -14,12 +15,22 @@ export function projectInstruction(owner: string, repo: string): string {
   );
 }
 
+// The entry Antigravity's mcp_config.json needs. Antigravity signs in on its
+// own, through the dynamic registration GTM Base offers, so the address is all.
+function antigravityEntry(connectorUrl: string): string {
+  return JSON.stringify({ mcpServers: { "gtm-base": { serverUrl: connectorUrl } } }, null, 2);
+}
+
+const kimiAddCommand = (connectorUrl: string) => `kimi mcp add --transport http --auth oauth gtm-base ${connectorUrl}`;
+const KIMI_LOGIN_COMMAND = "kimi mcp auth gtm-base";
+const KIMI_RESET_COMMAND = "kimi mcp reset-auth gtm-base";
+
 export function SetupGuide({ owner, repo, connectorUrl }: { owner: string; repo: string; connectorUrl: string }) {
   const instruction = projectInstruction(owner, repo);
 
   return (
     <section id="use-in-chat" className="mt-16 scroll-mt-24 border-t-[1.5px] border-ink pt-12">
-      <h2 className="gb-heading">Use this base in Claude or ChatGPT</h2>
+      <h2 className="gb-heading">Use this base in Claude, ChatGPT, Antigravity or Kimi Code</h2>
       <p className="mt-3 text-ink-mid">
         Claude and ChatGPT can read this base through the GTM Base connector. You add the connector to your account once,
         and then you give this company its own Project with the instruction below, so every conversation in that Project
@@ -100,7 +111,58 @@ export function SetupGuide({ owner, repo, connectorUrl }: { owner: string; repo:
           Settings, then Plugins, then GTM Base, and choose Refresh tools.
         </li>
       </Steps>
+
+      <Steps title="Set it up in Antigravity">
+        <li>
+          In Antigravity, open Customizations, then MCP Servers, and open the configuration file, which is called
+          mcp_config.json. Add the GTM Base entry below inside mcpServers, keeping any servers already there, and save
+          the file.
+          <Snippet text={antigravityEntry(connectorUrl)} label="Copy the entry" />
+        </li>
+        <li>
+          Choose Authenticate next to GTM Base, sign in with GitHub, and choose Allow. Antigravity&apos;s sign-in page
+          then shows you a code. Paste it into Antigravity where it asks for the authorization code and choose Submit,
+          within two minutes, because the code expires after that.
+        </li>
+        <li>Antigravity has no Projects, so paste the instruction into the first message of each conversation.</li>
+        <li>
+          Antigravity does not tell GTM Base which conversation a request comes from, so your Antigravity sign-in keeps
+          the first base it uses for every conversation. To use a different base, choose Authenticate next to GTM Base
+          again and sign in once more.
+        </li>
+      </Steps>
+
+      <Steps title="Set it up in Kimi Code">
+        <li>
+          In your terminal, add GTM Base to Kimi Code with this command.
+          <Snippet text={kimiAddCommand(connectorUrl)} label="Copy the command" />
+        </li>
+        <li>
+          Then sign in with the command below. A browser window opens, where you sign in with GitHub and choose Allow.
+          The page names the program FastMCP Client, which is the part of Kimi Code that connects to GTM Base.
+          <Snippet text={KIMI_LOGIN_COMMAND} label="Copy the command" />
+        </li>
+        <li>
+          Paste the instruction into your first message, or into the AGENTS.md file in the folder where you run Kimi
+          Code, so it applies to every conversation there.
+        </li>
+        <li>
+          Kimi Code does not tell GTM Base which conversation a request comes from, so your Kimi Code sign-in keeps the
+          first base it uses for every conversation. To use a different base, run <code className="font-mono !text-[13px]">{KIMI_RESET_COMMAND}</code> and then sign in
+          again with <code className="font-mono !text-[13px]">{KIMI_LOGIN_COMMAND}</code>.
+        </li>
+      </Steps>
     </section>
+  );
+}
+
+// A command or a file entry to copy, inside a step.
+function Snippet({ text, label }: { text: string; label: string }) {
+  return (
+    <span className="mt-3 flex flex-col gap-3 border-[1.5px] border-ink bg-ground p-3 sm:flex-row sm:items-start sm:justify-between">
+      <code className="min-w-0 font-mono !text-[13px] leading-relaxed break-all whitespace-pre-wrap text-ink">{text}</code>
+      <CopyButton text={text} label={label} />
+    </span>
   );
 }
 

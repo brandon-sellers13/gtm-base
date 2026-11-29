@@ -2,7 +2,7 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { stillAllowed } from "@/lib/access";
 import { SCOPE, connectorEnabled, notFound, resourceMetadataUrl, resourceUrl } from "@/lib/connector/config";
 import { openAccess } from "@/lib/connector/grants";
-import { open, randomId, seal } from "@/lib/connector/seal";
+import { randomId, seal } from "@/lib/connector/seal";
 import { type CallFacts, connectorServer } from "@/lib/connector/tools";
 
 // The GTM Base connector's MCP endpoint, on the official MCP library (version
@@ -49,10 +49,7 @@ async function serve(request: Request): Promise<Response> {
     }
   }
 
-  // 2025-11-25 clients: the session id this server minted at `initialize`, the
-  // fallback conversation key when a product sends no conversation id of its own.
-  const session = await open<{ id: string }>("session", request.headers.get("mcp-session-id"));
-  const facts: CallFacts = { access, sessionId: session?.id ?? null, githubRefused: false };
+  const facts: CallFacts = { access, githubRefused: false };
 
   const answer = await handler.fetch(request, {
     parsedBody,
@@ -71,6 +68,9 @@ async function serve(request: Request): Promise<Response> {
   if (facts.githubRefused) return unauthorized();
 
   const headers = new Headers(answer.headers);
+  // 2025-11-25 clients still get a session id at `initialize`, as before, so
+  // their handshake is unchanged. Nothing reads it: a connection is not a
+  // conversation (see conversationFrom in bindings.ts).
   const isInitialize =
     !!parsedBody && typeof parsedBody === "object" && (parsedBody as { method?: unknown }).method === "initialize";
   if (isInitialize && answer.ok) headers.set("Mcp-Session-Id", await seal("session", { id: randomId() }, SESSION_SECONDS));

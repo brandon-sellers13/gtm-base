@@ -93,9 +93,30 @@ const [claudeStatus, claudeClient] = await register([CLAUDE]);
 check("Claude's return address registers", claudeStatus === 201 && typeof claudeClient.client_id === "string");
 check("ChatGPT's return address registers", (await register(["https://chatgpt.com/connector_platform_oauth_redirect"]))[0] === 201);
 check("Claude Code's loopback address registers", (await register(["http://localhost:53682/callback"]))[0] === 201);
+// Kimi Code's MCP library (fastmcp) registers a loopback address on a free port.
+check("Kimi Code's loopback address registers", (await register(["http://localhost:61234/callback"]))[0] === 201);
+check("Antigravity's return address registers", (await register(["https://antigravity.google/oauth-callback"]))[0] === 201);
 {
   const [status, body] = await register(["https://example.com/steal"]);
   check("any other return address is refused", status === 400 && body.error === "invalid_redirect_uri");
+  const near = [
+    "http://antigravity.google/oauth-callback",
+    "https://antigravity.google/oauth-callback/x",
+    "https://antigravity.google/oauth-callback?next=https://example.com",
+    "https://antigravity.google.example.com/oauth-callback",
+    "https://evil.antigravity.google/oauth-callback",
+    "https://antigravity.google/other-callback",
+    "http://localhost:61234/auth/callback",
+    "http://localhost/callback",
+    "https://localhost:61234/callback",
+  ];
+  const acceptedNear = [];
+  for (const uri of near) if ((await register([uri]))[0] !== 400) acceptedNear.push(uri);
+  check("addresses close to Antigravity's or a loopback one are refused", acceptedNear.length === 0, acceptedNear.join(" "));
+  check(
+    "a registration mixing Antigravity's address with another is refused",
+    (await register(["https://antigravity.google/oauth-callback", "https://example.com/steal"]))[0] === 400,
+  );
   const nullBody = await fetch(`${site}/api/connector/oauth/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -377,8 +398,10 @@ if (secret) {
     /call use_skill before doing the work/.test(init.body?.result?.instructions ?? "") && !/approved skills, each with when/.test(init.body?.result?.instructions ?? ""),
   );
 
-  const noConversation = await callTool(token, "list_bases", {}, null);
-  check("a call with no conversation id is refused", /could not tell which conversation/.test(toolText(noConversation)));
+  // A product that names no conversation (Kimi Code, Antigravity) is held to
+  // its sign-in, so its call goes on to GitHub (whose refusal is the 401).
+  const noConversation = await callTool(token, "read_document", { base: "someone/somebase", path: "context/map.md" }, null);
+  check("a call with no conversation id goes on, held to its sign-in", noConversation.status === 401, `status ${noConversation.status}`);
   const noBase = await callTool(token, "read_document", { base: "", path: "context/map.md" }, "v1.check-no-base");
   check("a call that names no base is refused", /name the base as owner\/repo/.test(toolText(noBase)));
   const refusedByGitHub = await callTool(token, "read_document", { base: "someone/somebase", path: "context/map.md" }, "v1.check-github");
@@ -398,7 +421,7 @@ if (secret) {
       { protocol: "2026-07-28" },
     );
   const modernNone = await modern({});
-  check("under 2026-07-28, a call with no conversation id is refused", /could not tell which conversation/.test(toolText(modernNone)), `status ${modernNone.status}`);
+  check("under 2026-07-28, a call with no conversation id goes on, held to its sign-in", modernNone.status === 401, `status ${modernNone.status}`);
   const modernWith = await modern({ "openai/session": "check-openai-session" });
   check("under 2026-07-28, the product's conversation id reaches the tool (it went on to GitHub)", modernWith.status === 401, `status ${modernWith.status}`);
 
@@ -437,10 +460,33 @@ if (secret) {
     const missing = await callTool(real, "read_document", { base: baseA, path: "context/no-such-document.md" }, one);
     check("a document that does not exist points to the map", /no document at/i.test(toolText(missing)));
 
-    const session = init.headers.get("mcp-session-id");
-    const s1 = await callTool(real, "read_document", { base: baseA, path: "context/map.md" }, null, { session });
-    const s2 = await callTool(real, "read_document", { base: baseB, path: "context/map.md" }, null, { session });
-    check("without a conversation id, the minted session id binds instead", /now uses the base/.test(toolText(s1)) && /uses the base/.test(toolText(s2)) && toolText(s2).includes(baseA));
+    // Without a conversation id the sign-in (its refresh chain) holds the base,
+    // even when every call arrives on a new MCP session, as Kimi Code's do.
+    const chainOf = () => `check-${randomBytes(6).toString("hex")}`;
+    const signedIn = await access({ aud: resource, cid, chain: chainOf(), grant: { gh: github, login, team: false } });
+    const freshSession = async () =>
+      (await mcp(signedIn, { method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "check", version: "1" } } })).headers.get("mcp-session-id");
+    const s1 = await callTool(signedIn, "read_document", { base: baseA, path: "context/map.md" }, null, { session: await freshSession() });
+    check("without a conversation id, the first base binds the sign-in", /This sign-in now uses the base/.test(toolText(s1)) && !s1.body?.result?.isError, toolText(s1).slice(0, 80));
+    const s2 = await callTool(signedIn, "read_document", { base: baseB, path: "context/map.md" }, null, { session: await freshSession() });
+    check(
+      "on a new MCP session, the same sign-in is refused another base and told to sign in again",
+      s2.body?.result?.isError === true && toolText(s2).includes(baseA) && !toolText(s2).includes(baseB) && /sign in to GTM Base again/.test(toolText(s2)),
+      toolText(s2).slice(0, 120),
+    );
+    const s3 = await mcp(
+      signedIn,
+      { method: "tools/call", params: { name: "read_document", arguments: { base: baseB, path: "context/map.md" }, _meta: envelope } },
+      { protocol: "2026-07-28" },
+    );
+    check("under 2026-07-28 too, the same sign-in is refused another base", s3.body?.result?.isError === true && toolText(s3).includes(baseA), toolText(s3).slice(0, 120));
+    const l2 = await callTool(signedIn, "list_bases", {}, null);
+    check("list_bases for a bound sign-in shows only its base", toolText(l2).trim() === `This sign-in uses the base ${baseA}.`);
+    const again = await access({ aud: resource, cid, chain: chainOf(), grant: { gh: github, login, team: false } });
+    const s4 = await callTool(again, "read_document", { base: baseB, path: "context/map.md" }, null);
+    check("signing in again can use the other base", /This sign-in now uses the base/.test(toolText(s4)));
+    const s5 = await callTool(signedIn, "read_document", { base: baseB, path: "context/map.md" }, conv("named"));
+    check("a product that names its conversation is not held by the sign-in", /This conversation now uses the base/.test(toolText(s5)));
   } else {
     console.log("skip  the one-base checks (set GITHUB_TOKEN, BASE_A and BASE_B)");
   }
