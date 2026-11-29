@@ -186,6 +186,42 @@ export async function removePerson(login: string): Promise<void> {
   });
 }
 
+// The account ids of people let in through sign-up who have signed in. Empty
+// while sign-up is off. Used for the team rule: a teammate's anchor is matched
+// by its id.
+export async function signupIds(): Promise<Set<number>> {
+  return new Set(Object.values((await activePeople()) ?? {}).map((p) => p.githubId).filter(validId));
+}
+
+// --- The server's fixed list, bound to accounts --------------------------------
+
+// For a fixed-list entry written without an id: the account that first signed
+// in with that username, so a stranger who later takes the name does not match.
+// Read with sign-up on or off, because the fixed list always applies. An entry
+// written with an id in the setting is matched by that id and never by this.
+export type FixedBinding = { id: number; at: string };
+type FixedIds = { ids: Record<string, FixedBinding> };
+const FIXED = "fixed";
+const noFixed = (): FixedIds => ({ ids: {} });
+
+// Throws when the store cannot be read; the caller decides what that means.
+export async function recordedFixedIds(): Promise<Record<string, FixedBinding>> {
+  return (await look(FIXED, noFixed)).ids;
+}
+
+// Binds a fixed-list username to one account the first time it is used, and
+// says whether a later account is that same one.
+export async function bindFixedLogin(login: string, id: number, now = Date.now()): Promise<"bound" | "same" | "differs"> {
+  if (!validId(id)) return "differs";
+  const key = login.toLowerCase();
+  return change(FIXED, noFixed, (doc) => {
+    const there = doc.ids[key];
+    if (there) return { result: there.id === id ? ("same" as const) : ("differs" as const), write: false };
+    doc.ids[key] = { id, at: iso(now) };
+    return { result: "bound" as const, write: true };
+  });
+}
+
 // --- Invitation links ----------------------------------------------------------
 
 const CODE_SHAPE = /^[A-Za-z0-9_-]{43}$/;

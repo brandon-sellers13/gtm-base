@@ -60,7 +60,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
             name={session.name ?? session.login}
             created={base}
             team={!!session.team}
-            admin={isAdmin(session.login, session.team)}
+            admin={await isAdmin(session)}
           />
         )}
       </main>

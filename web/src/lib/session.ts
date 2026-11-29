@@ -19,6 +19,7 @@ export type Session = {
   expiresAt: number; // milliseconds since the epoch
   team?: boolean; // let in at sign-in because they reach a base on an allowed account
   anchor?: string; // for a teammate: the allowed login whose base let them in
+  anchorId?: number; // that account's numeric id, which is what is checked
   id?: number; // the numeric account id
 };
 

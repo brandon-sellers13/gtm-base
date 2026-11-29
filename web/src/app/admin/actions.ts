@@ -19,7 +19,7 @@ import { validUsername } from "@/lib/team";
 
 async function admin() {
   const session = await currentSession();
-  if (!session || !isAdmin(session.login, session.team)) redirect("/");
+  if (!session || !(await isAdmin(session))) redirect("/");
   return session;
 }
 

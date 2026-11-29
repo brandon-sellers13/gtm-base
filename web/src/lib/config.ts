@@ -43,13 +43,33 @@ export function sessionSecret(): Uint8Array {
 }
 
 // Version one is invite-only. An empty list lets nobody in, rather than everybody.
+//
+// Each entry is a GitHub username, or a username with GitHub's numeric account
+// id after a colon (`brandon-sellers13:266876295`). A username can be given up
+// and taken by a stranger; an id never moves. An entry with an id matches only
+// that account. An entry without one is bound to the account that first signs
+// in with it, recorded in the sign-up store (access.ts). An entry whose id is
+// not a whole number is left out, so a typo never lets somebody in.
+export type FixedEntry = { login: string; id?: number };
+
+export function fixedEntries(): Map<string, FixedEntry> {
+  const entries = new Map<string, FixedEntry>();
+  for (const raw of (process.env.ALLOWED_GITHUB_LOGINS ?? "").split(",")) {
+    const [name, id, extra] = raw.split(":").map((part) => part.trim());
+    const login = (name ?? "").toLowerCase();
+    if (!login || extra !== undefined) continue;
+    if (id === undefined) {
+      entries.set(login, { login });
+      continue;
+    }
+    if (!/^[1-9][0-9]{0,15}$/.test(id) || !Number.isSafeInteger(Number(id))) continue;
+    entries.set(login, { login, id: Number(id) });
+  }
+  return entries;
+}
+
 export function allowedLogins(): Set<string> {
-  return new Set(
-    (process.env.ALLOWED_GITHUB_LOGINS ?? "")
-      .split(",")
-      .map((login) => login.trim().toLowerCase())
-      .filter(Boolean),
-  );
+  return new Set(fixedEntries().keys());
 }
 
 // Sign-up (invitation links and the request form) is switched off unless this
