@@ -83,6 +83,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                         made {day(i.createdAt)} by {i.by}
                         {i.status === "open" && `, works until ${day(i.expiresAt)}`}
                         {i.status === "used" && `, used ${day(i.usedAt)} by ${i.usedBy}`}
+                        {i.burned && ", but their sign-in stopped before they were added, so make them a new link"}
                         {i.status === "revoked" && `, withdrawn ${day(i.revokedAt)}`}
                         {i.status === "expired" && `, ended ${day(i.expiresAt)}`}
                       </span>

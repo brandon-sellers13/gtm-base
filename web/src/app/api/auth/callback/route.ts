@@ -12,7 +12,17 @@ function home(notice?: string) {
   return url;
 }
 
+// Every return clears the invitation cookie, whatever happened.
+function withoutInvite(response: NextResponse): NextResponse {
+  response.cookies.set(INVITE_COOKIE, "", { path: INVITE_COOKIE_PATH, maxAge: 0 });
+  return response;
+}
+
 export async function GET(request: NextRequest) {
+  return withoutInvite(await signIn(request));
+}
+
+async function signIn(request: NextRequest): Promise<NextResponse> {
   const app = githubApp();
   if (!app) return NextResponse.redirect(home());
 
@@ -38,7 +48,7 @@ export async function GET(request: NextRequest) {
     // An invitation link's code, set by /api/signup/invite just before this
     // sign-in started. Used up here only if it lets this login in.
     const invitation = request.cookies.get(INVITE_COOKIE)?.value ?? null;
-    const { allowed, team, invited } = await signInDecision(token, user.login, invitation);
+    const { allowed, team, anchor, invited } = await signInDecision(token, { login: user.login, id: user.id }, invitation);
     if (!allowed) {
       response = NextResponse.redirect(home(invitation ? "invitation-unusable" : "invite-only"));
     } else {
@@ -49,7 +59,8 @@ export async function GET(request: NextRequest) {
         emails: await getVerifiedEmails(token),
         token,
         expiresAt: Date.now() + expiresInSeconds * 1000,
-        ...(team ? { team: true } : {}),
+        id: user.id,
+        ...(team ? { team: true, anchor } : {}),
       });
       // A notice the page ignores: on Netlify, a redirect with no query of its own
       // gets GitHub's code and state carried onto it.
@@ -60,6 +71,5 @@ export async function GET(request: NextRequest) {
     response = NextResponse.redirect(home("sign-in-failed"));
   }
   response.cookies.delete("gtmb_oauth_state");
-  response.cookies.set(INVITE_COOKIE, "", { path: INVITE_COOKIE_PATH, maxAge: 0 });
   return response;
 }

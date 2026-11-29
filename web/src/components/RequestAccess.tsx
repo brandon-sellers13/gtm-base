@@ -7,6 +7,7 @@ const SAID: Record<NonNullable<RequestState>["outcome"], string> = {
   received: "Thank you. Your request is in, and we will write to you at the email address you gave.",
   closed: "Requests for access are not open yet. Please check back soon.",
   invalid: "Please enter a GitHub username, a work email address, and at most 280 characters about your team.",
+  unchecked: "Your request could not be checked, so it was not sent. Please try again later.",
   limited: "Several requests have already come from your network today. Please try again tomorrow.",
   full: "We have more requests than we can read right now. Please try again in a few days.",
   failed: "Your request did not go through. Please try again.",
@@ -56,8 +57,9 @@ export function RequestAccess() {
         {pending ? "Sending your request" : "Ask for access"}
       </button>
       <p className="gb-help mt-0">
-        We keep your GitHub username, email and sentence only to decide on your request and to write to you about GTM
-        Base, and we delete them if we decline.
+        We keep your GitHub username, email and sentence to decide on your request and to write to you about GTM Base.
+        If we decline, or have not decided within 90 days, we delete them. If we approve, we keep them until we remove
+        your access. To limit abuse, we also keep a scrambled form of your network address for one day.
       </p>
     </form>
   );

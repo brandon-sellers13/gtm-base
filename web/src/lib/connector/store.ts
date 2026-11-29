@@ -34,6 +34,10 @@ export interface SmallStore {
   replace(key: string, value: unknown, etag: string): Promise<string | null>;
   // Writes whatever is there. Used only for a mark that must always land.
   put(key: string, value: unknown): Promise<void>;
+  // The keys that start with `prefix`, and deleting one. Used only to drop
+  // sign-up's rate entries from earlier days.
+  keys(prefix: string): Promise<string[]>;
+  remove(key: string): Promise<void>;
 }
 
 // Creates the entry with `initial` unless it exists, then reads it, so no read
@@ -72,6 +76,12 @@ function blobs(name: StoreName): SmallStore {
     async put(key, value) {
       await limited(store.setJSON(key, value));
     },
+    async keys(prefix) {
+      return (await limited(store.list({ prefix }))).blobs.map((b) => b.key);
+    },
+    async remove(key) {
+      await limited(store.delete(key));
+    },
   };
 }
 
@@ -101,6 +111,12 @@ function inMemory(name: StoreName): SmallStore {
     },
     async put(key, value) {
       memory.set(k(key), { data: structuredClone(value), etag: randomUUID() });
+    },
+    async keys(prefix) {
+      return [...memory.keys()].filter((key) => key.startsWith(k(prefix))).map((key) => key.slice(name.length + 1));
+    },
+    async remove(key) {
+      memory.delete(k(key));
     },
   };
 }

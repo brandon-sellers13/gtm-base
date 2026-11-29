@@ -11,6 +11,10 @@ import { invitationUsable } from "@/lib/signup";
 const home = (notice: string) => NextResponse.redirect(new URL(`/?notice=${notice}`, appUrl()), 303);
 
 export async function POST(request: Request) {
+  // Only this site's own invitation page may post here.
+  if (request.headers.get("origin") !== new URL(appUrl()).origin) {
+    return new Response("This request did not come from GTM Base.", { status: 403 });
+  }
   if (!signupEnabled() || !githubApp()) return home("signup-closed");
   const type = request.headers.get("content-type") ?? "";
   if (!type.startsWith("application/x-www-form-urlencoded")) return home("invitation-unusable");

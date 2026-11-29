@@ -320,6 +320,24 @@ if (secret) {
   const stranger = await access({ aud: resource, cid, chain: "x", grant: { gh: "x", login: "not-on-the-list-zz9", team: false } });
   check("a login not on the allowlist is refused on every call", (await mcp(stranger, { method: "ping" })).status === 401);
 
+  // A teammate's access rests on the allowed person whose base let them in
+  // (the anchor): it lasts only while that person is still allowed.
+  {
+    const mate = "a-teammate-zz9";
+    const refreshOf = async (grant) => {
+      const started = await startChain(grant);
+      return fetch(`${site}/api/connector/oauth/token`, form({ grant_type: "refresh_token", refresh_token: started.refresh_token ?? "" }));
+    };
+    const anchored = await refreshOf({ ...grantFor(mate), ghExp: null, team: true, anchor: login });
+    check("a teammate's refresh works while their anchor is allowed", anchored.ok);
+    const removed = await refreshOf({ ...grantFor(mate), ghExp: null, team: true, anchor: "removed-person-zz9" });
+    check("a teammate's refresh fails once their anchor is not allowed", (await removed.json()).error === "invalid_grant");
+    const bare = await refreshOf({ ...grantFor(mate), ghExp: null, team: true });
+    check("a teammate grant with no anchor fails at its next refresh", (await bare.json()).error === "invalid_grant");
+    const orphan = await access({ aud: resource, cid, chain: "x", grant: { gh: "x", login: mate, team: true, anchor: "removed-person-zz9" } });
+    check("a teammate whose anchor is not allowed is refused on every call", (await mcp(orphan, { method: "ping" })).status === 401);
+  }
+
   const token = await access({ aud: resource, cid, chain: "x", grant: { gh: "not-a-real-github-token", login, team: false } });
   const init = await mcp(token, {
     method: "initialize",

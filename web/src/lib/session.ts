@@ -18,6 +18,8 @@ export type Session = {
   token: string;
   expiresAt: number; // milliseconds since the epoch
   team?: boolean; // let in at sign-in because they reach a base on an allowed account
+  anchor?: string; // for a teammate: the allowed login whose base let them in
+  id?: number; // the numeric account id
 };
 
 export async function sealSession(session: Session): Promise<string> {
@@ -34,10 +36,10 @@ export async function openSession(value: string | undefined): Promise<Session | 
     const { payload } = await jwtDecrypt(value, sessionSecret());
     const session = payload.s as Session | undefined;
     if (!session || session.expiresAt < Date.now()) return null;
-    // Checked on every request, so taking a login off the list ends its session at once.
-    // A teammate let in at sign-in stays in for the session; if their access to
-    // the base is removed, GitHub itself stops showing it to them.
-    if (!(await stillAllowed(session.login, session.team))) return null;
+    // Checked on every request, so taking a login off the list ends its session
+    // at once, and a teammate's ends when the person who let them in is no
+    // longer allowed.
+    if (!(await stillAllowed(session))) return null;
     return session;
   } catch {
     return null;

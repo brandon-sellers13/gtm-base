@@ -53,7 +53,7 @@ export async function api<T>(path: string, init: RequestInit & { token?: string 
   return (text ? JSON.parse(text) : null) as T;
 }
 
-export type GitHubUser = { login: string; name: string | null; avatar_url: string };
+export type GitHubUser = { id: number; login: string; name: string | null; avatar_url: string };
 export type GitHubEmail = { email: string; verified: boolean; primary: boolean };
 export type Installation = {
   id: number;

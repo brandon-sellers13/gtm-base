@@ -8,14 +8,16 @@ import { validUsername } from "./team";
 // documents, each changed only when it is still the version just read, so two
 // changes at once can never both land on the same version:
 //
-// - "people": who was let in through sign-up, beside the server's fixed list.
+// - "people": who was let in through sign-up, beside the server's fixed list,
+//   each matched by GitHub's numeric account id once they have signed in.
 // - "invitations": invitation links Brandon made. Only a SHA-256 hash of each
 //   link's code is kept; the code itself is shown once, when the link is made.
 // - "requests": requests for access from the signed-out home page, until
-//   Brandon approves or declines them. Declining deletes the request.
+//   Brandon approves or declines them, or for 90 days. Declining deletes them.
 //
-// Plus one "rate/<keyed hash>" entry per network address that sent a request,
-// holding only the times of its recent requests.
+// Plus "rate/<day>/<keyed hash>" entries holding only the times of one network
+// address's requests that day, and "rate/<day>/everyone" for all of them.
+// Earlier days are deleted.
 //
 // While SIGNUP_ENABLED is off, invitations and requests are refused and the
 // people list is not read at all, so only the fixed list gets in.
@@ -24,17 +26,22 @@ export const INVITATION_DAYS = [1, 3, 7, 14] as const;
 export const NOTE_LIMIT = 80;
 export const ABOUT_LIMIT = 280;
 export const EMAIL_LIMIT = 254;
+export const REQUEST_DAYS = 90;
 const MAX_PEOPLE = 500;
 const MAX_OPEN_INVITATIONS = 100;
 const MAX_REQUESTS = 200;
 const KEEP_CLOSED_INVITATIONS_MS = 30 * 24 * 60 * 60 * 1000;
 const RATE_PER_HOUR = 3;
 const RATE_PER_DAY = 6;
+const EVERYONE_PER_HOUR = 20;
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
+export type GitHubAccount = { login: string; id: number };
+
 export type Person = {
   login: string;
+  githubId?: number; // recorded at redemption, or at the first sign-in after an approval
   addedAt: string;
   via: "invitation" | "request";
   by: string; // the admin who made the invitation or approved the request
@@ -50,6 +57,7 @@ export type InvitationRecord = {
   expiresAt: string;
   usedAt?: string;
   usedBy?: string;
+  added?: boolean; // the person was added after the invitation was used
   revokedAt?: string;
 };
 export type InvitationStatus = "open" | "used" | "revoked" | "expired";
@@ -69,6 +77,7 @@ const noRequests = (): Requests => ({ items: [] });
 
 const iso = (ms: number) => new Date(ms).toISOString();
 const newId = () => randomBytes(9).toString("base64url");
+const validId = (id: unknown): id is number => typeof id === "number" && Number.isSafeInteger(id) && id > 0;
 
 // --- The store ---------------------------------------------------------------
 
@@ -103,32 +112,71 @@ async function change<T, R>(key: string, initial: () => T, edit: (doc: T) => { r
 
 // --- People let in through sign-up -------------------------------------------
 
-// The logins let in through sign-up, lower case. Empty while sign-up is off,
-// and empty when the store cannot be read, so a failure lets nobody extra in.
-export async function signupLogins(): Promise<Set<string>> {
-  if (!signupEnabled()) return new Set();
+// The people list while sign-up is on; null while it is off or when the store
+// cannot be read, so a failure lets nobody extra in.
+async function activePeople(): Promise<People["people"] | null> {
+  if (!signupEnabled()) return null;
   try {
-    return new Set(Object.keys((await look(PEOPLE, noPeople)).people));
+    return (await look(PEOPLE, noPeople)).people;
   } catch {
-    return new Set();
+    return null;
   }
 }
 
-export async function onSignupList(login: string): Promise<boolean> {
-  return (await signupLogins()).has(login.toLowerCase());
+// The logins let in through sign-up, lower case. Empty while sign-up is off.
+// Used for the team rule: whose bases let a teammate in, and whether that
+// person (the teammate's anchor) is still allowed.
+export async function signupLogins(): Promise<Set<string>> {
+  return new Set(Object.keys((await activePeople()) ?? {}));
+}
+
+// Checked on every request: the GitHub account, by its numeric id, is on the
+// people list. A session that carries no id never matches.
+export async function isSignupPerson(id: number | undefined): Promise<boolean> {
+  if (!validId(id)) return false;
+  const people = await activePeople();
+  return !!people && Object.values(people).some((p) => p.githubId === id);
+}
+
+// At sign-in: the account is on the people list by id, or its username was
+// approved and no account has signed in for it yet, in which case this
+// account's id is recorded and only it matches from then on.
+export async function admitSignupPerson(account: GitHubAccount): Promise<boolean> {
+  if (!validId(account.id) || !(await activePeople())) return false;
+  const key = account.login.toLowerCase();
+  return change(PEOPLE, noPeople, (doc) => {
+    if (Object.values(doc.people).some((p) => p.githubId === account.id)) return { result: true, write: false };
+    const person = doc.people[key];
+    if (!person || person.githubId !== undefined) return { result: false, write: false };
+    person.githubId = account.id;
+    person.login = account.login;
+    return { result: true, write: true };
+  });
 }
 
 async function addPerson(person: Person): Promise<boolean> {
   const key = person.login.toLowerCase();
   return change(PEOPLE, noPeople, (doc) => {
-    if (doc.people[key]) return { result: true, write: false };
-    if (Object.keys(doc.people).length >= MAX_PEOPLE) return { result: false, write: false };
+    const there = doc.people[key];
+    if (there) {
+      // Approving a username already on the list, or the same account again.
+      if (person.githubId === undefined || there.githubId === person.githubId) return { result: true, write: false };
+      if (there.githubId === undefined) {
+        there.githubId = person.githubId;
+        return { result: true, write: true };
+      }
+      // Otherwise an invitation was redeemed by a different account that now
+      // holds this username: the entry starts afresh for that account.
+    } else if (Object.keys(doc.people).length >= MAX_PEOPLE) {
+      return { result: false, write: false };
+    }
     doc.people[key] = person;
     return { result: true, write: true };
   });
 }
 
-// Ends a person's access at once: every request checks this list.
+// Ends a person's access at once: every request checks this list, and so does
+// every request from a teammate anchored to them.
 export async function removePerson(login: string): Promise<void> {
   const key = login.toLowerCase();
   await change(PEOPLE, noPeople, (doc) => {
@@ -218,47 +266,103 @@ export async function invitationUsable(code: string, now = Date.now()): Promise<
   return !!item && statusOf(item, now) === "open";
 }
 
-// Uses an invitation for the GitHub login that just signed in: marks it used
-// (only one of any number of tries at once can) and adds the login to the
-// people list. False when sign-up is off or the link is unknown, used,
-// revoked or expired.
-export async function redeemInvitation(code: string, login: string, now = Date.now()): Promise<boolean> {
-  if (!signupEnabled() || !CODE_SHAPE.test(code) || !validUsername(login)) return false;
+// Uses an invitation for the GitHub account that just signed in: marks it used
+// (only one of any number of tries at once can), adds the account to the
+// people list by its id, then notes on the invitation that it was added. A
+// failure between the first two steps leaves the link used with nobody added,
+// which lets nobody in and shows on the admin page so a new link can be made.
+// False when sign-up is off or the link is unknown, used, revoked or expired.
+export async function redeemInvitation(code: string, account: GitHubAccount, now = Date.now()): Promise<boolean> {
+  if (!signupEnabled() || !CODE_SHAPE.test(code) || !validUsername(account.login) || !validId(account.id)) return false;
   const hash = hashCode(code);
   const used = await change<Invitations, InvitationRecord | null>(INVITATIONS, noInvitations, (doc) => {
     const item = doc.items.find((i) => sameHash(i.hash, hash));
     if (!item || statusOf(item, now) !== "open") return { result: null, write: false };
     item.usedAt = iso(now);
-    item.usedBy = login;
+    item.usedBy = account.login;
     return { result: { ...item }, write: true };
   });
   if (!used) return false;
-  return addPerson({ login, addedAt: iso(now), via: "invitation", by: used.by, ...(used.note ? { note: used.note } : {}) });
+  const added = await addPerson({
+    login: account.login,
+    githubId: account.id,
+    addedAt: iso(now),
+    via: "invitation",
+    by: used.by,
+    ...(used.note ? { note: used.note } : {}),
+  });
+  if (!added) return false;
+  await change(INVITATIONS, noInvitations, (doc) => {
+    const item = doc.items.find((i) => i.id === used.id);
+    if (!item || item.added) return { result: undefined, write: false };
+    item.added = true;
+    return { result: undefined, write: true };
+  });
+  return true;
 }
 
 // --- Requests for access ------------------------------------------------------
 
 const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/;
 
-export type RequestOutcome = "received" | "closed" | "invalid" | "limited" | "full";
+export type RequestOutcome = "received" | "closed" | "invalid" | "unchecked" | "limited" | "full";
 
-function rateKey(address: string): string {
-  const key = Buffer.from(hkdfSync("sha256", sessionSecret(), "gtm-base-signup", "rate", 32));
-  return `rate/${createHmac("sha256", key).update(address).digest("hex").slice(0, 32)}`;
+// The connecting address as Netlify itself names it. Any other header can be
+// set by the sender, so none is read; with no address the request is refused.
+export function clientAddress(header: (name: string) => string | null): string {
+  const value = header("x-nf-client-connection-ip")?.trim() ?? "";
+  return value.length <= 64 && /^[0-9A-Fa-f:.]+$/.test(value) ? value : "";
 }
 
-// Counts this request against its network address: a few an hour and a few
-// more a day. Only a keyed hash of the address and the times are kept.
-async function withinRate(address: string, now: number): Promise<boolean> {
-  return change<Rate, boolean>(rateKey(address || "unknown"), () => ({ times: [] }), (doc) => {
-    doc.times = doc.times.filter((t) => now - t < DAY);
-    if (doc.times.length >= RATE_PER_DAY || doc.times.filter((t) => now - t < HOUR).length >= RATE_PER_HOUR) {
+// What an address counts as: an IPv4 address itself, an IPv6 address by its
+// first 64 bits (one household or server usually holds a whole /64).
+export function addressBucket(address: string): string {
+  const mapped = address.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
+  if (mapped) return mapped[1];
+  if (!address.includes(":")) return address;
+  const [head, tail = ""] = address.toLowerCase().split("::");
+  const front = head ? head.split(":") : [];
+  const back = tail ? tail.split(":") : [];
+  const groups = address.includes("::") ? [...front, ...Array(8 - front.length - back.length).fill("0"), ...back] : front;
+  return groups
+    .slice(0, 4)
+    .map((g) => g.replace(/^0+(?=.)/, ""))
+    .join(":");
+}
+
+const dayOf = (now: number) => iso(now).slice(0, 10);
+
+function rateKey(address: string, now: number): string {
+  const key = Buffer.from(hkdfSync("sha256", sessionSecret(), "gtm-base-signup", "rate", 32));
+  return `rate/${dayOf(now)}/${createHmac("sha256", key).update(addressBucket(address)).digest("hex").slice(0, 32)}`;
+}
+
+// Records one request against a rate entry, unless it already holds `perHour`
+// in the last hour or `perDay` today.
+function countIn(key: string, now: number, perHour: number, perDay: number): Promise<boolean> {
+  return change<Rate, boolean>(key, () => ({ times: [] }), (doc) => {
+    if (doc.times.length >= perDay || doc.times.filter((t) => now - t < HOUR).length >= perHour) {
       return { result: false, write: false };
     }
     doc.times.push(now);
     return { result: true, write: true };
   });
 }
+
+// Deletes rate entries from days before today. Best effort: a failure here
+// never stops a request.
+async function dropOldRates(now: number): Promise<void> {
+  try {
+    const store = smallStore("signup");
+    const today = dayOf(now);
+    const old = (await store.keys("rate/")).filter((key) => key.slice(5, 15) < today);
+    await Promise.all(old.map((key) => store.remove(key)));
+  } catch {
+    // Left for the next request to try.
+  }
+}
+
+const fresh = (r: AccessRequest, now: number) => now - Date.parse(r.at) < REQUEST_DAYS * DAY;
 
 export async function submitRequest(options: {
   login: string;
@@ -278,12 +382,21 @@ export async function submitRequest(options: {
   if (!validUsername(login) || email.length > EMAIL_LIMIT || !EMAIL.test(email) || about.length > ABOUT_LIMIT) {
     return "invalid";
   }
-  if (!(await withinRate(options.address, now))) return "limited";
+  if (!options.address) return "unchecked";
+  // A full queue refuses before anything is counted or written.
+  if ((await look(REQUESTS, noRequests)).items.filter((r) => fresh(r, now)).length >= MAX_REQUESTS) return "full";
+  await dropOldRates(now);
+  if (!(await countIn(rateKey(options.address, now), now, RATE_PER_HOUR, RATE_PER_DAY))) return "limited";
+  if (!(await countIn(`rate/${dayOf(now)}/everyone`, now, EVERYONE_PER_HOUR, Infinity))) return "limited";
   return change<Requests, RequestOutcome>(REQUESTS, noRequests, (doc) => {
+    // Requests nobody decided on are deleted after 90 days.
+    const before = doc.items.length;
+    doc.items = doc.items.filter((r) => fresh(r, now));
+    const pruned = doc.items.length !== before;
     // One request per login. The answer is the same whether or not one was
     // already there, so the form says nothing about who has asked.
-    if (doc.items.some((r) => r.login.toLowerCase() === login.toLowerCase())) return { result: "received", write: false };
-    if (doc.items.length >= MAX_REQUESTS) return { result: "full", write: false };
+    if (doc.items.some((r) => r.login.toLowerCase() === login.toLowerCase())) return { result: "received", write: pruned };
+    if (doc.items.length >= MAX_REQUESTS) return { result: "full", write: pruned };
     doc.items.push({ id: newId(), login, email, about, at: iso(now) });
     return { result: "received", write: true };
   });
@@ -298,10 +411,11 @@ async function takeRequest(id: string): Promise<AccessRequest | null> {
   });
 }
 
-// Approving adds the login to the people list, keeping the email so Brandon
-// can write to them, and removes the request.
+// Approving adds the username to the people list, keeping the email so Brandon
+// can write to them, and removes the request. The first account to sign in
+// under that username afterwards is recorded by its id (`admitSignupPerson`).
 export async function approveRequest(id: string, by: string, now = Date.now()): Promise<void> {
-  const request = (await look(REQUESTS, noRequests)).items.find((r) => r.id === id);
+  const request = (await look(REQUESTS, noRequests)).items.find((r) => r.id === id && fresh(r, now));
   if (!request) throw new SignupError("gone");
   const added = await addPerson({
     login: request.login,
@@ -343,8 +457,11 @@ export async function adminLists(now = Date.now()) {
         usedBy: item.usedBy,
         revokedAt: item.revokedAt,
         status: statusOf(item, now),
+        // Used, and nobody was added: a sign-in that failed partway, so the
+        // person needs a new link.
+        burned: !!item.usedAt && !item.added,
       }))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    requests: [...requests.items].sort((a, b) => a.at.localeCompare(b.at)),
+    requests: requests.items.filter((r) => fresh(r, now)).sort((a, b) => a.at.localeCompare(b.at)),
   };
 }

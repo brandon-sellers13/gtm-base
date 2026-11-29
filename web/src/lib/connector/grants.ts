@@ -12,9 +12,16 @@ export type Grant = {
   ghRefreshExp: number | null;
   login: string;
   team: boolean;
+  id?: number; // the numeric account id
+  anchor?: string; // for a teammate: the allowed login whose base let them in
 };
 
-export type AccessBody = { aud: string; cid: string; chain: string; grant: Pick<Grant, "gh" | "login" | "team"> };
+export type AccessBody = {
+  aud: string;
+  cid: string;
+  chain: string;
+  grant: Pick<Grant, "gh" | "login" | "team" | "id" | "anchor">;
+};
 export type RefreshBody = { aud: string; cid: string; chain: string; gen: number; grant: Grant };
 export type CodeBody = {
   jti: string;
@@ -43,7 +50,12 @@ export async function issueTokens(cid: string, chain: string, gen: number, grant
   return {
     access_token: await seal(
       "access",
-      { aud, cid, chain, grant: { gh: grant.gh, login: grant.login, team: grant.team } } satisfies AccessBody,
+      {
+        aud,
+        cid,
+        chain,
+        grant: { gh: grant.gh, login: grant.login, team: grant.team, id: grant.id, anchor: grant.anchor },
+      } satisfies AccessBody,
       accessSeconds,
     ),
     token_type: "Bearer",
