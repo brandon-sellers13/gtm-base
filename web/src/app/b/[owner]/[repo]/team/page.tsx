@@ -9,7 +9,8 @@ import { currentSession } from "@/lib/session";
 import { codeOwnersNamePlaceholder } from "@/lib/codeOwners";
 import { MAIN_RULE_SENTENCES, mainRuleState } from "@/lib/mainRule";
 import { isBaseOwner, listTeam, validUsername } from "@/lib/team";
-import { cancelAction, inviteAction, protectAction } from "./actions";
+import { settingsFileMissing } from "@/lib/settingsFile";
+import { cancelAction, inviteAction, protectAction, settingsAction } from "./actions";
 
 const NOTICES: Record<string, (who: string) => string> = {
   invited: (who) => `${who} is invited. GitHub has emailed them; once they accept, they appear under People.`,
@@ -23,6 +24,9 @@ const NOTICES: Record<string, (who: string) => string> = {
     "GitHub refused the invitation. Only an admin of the repository can invite, and GitHub limits how many invitations a repository can have open.",
   failed: () => "GitHub did not finish that. Nothing was changed; please try again.",
   protected: () => MAIN_RULE_SENTENCES.on,
+  "settings-added": () =>
+    "The file teammates need to join is added. Anyone you invite can now join this base from Claude Code. It is recorded as a change you made and kept.",
+  "settings-already": () => "This base already has the file teammates need to join, so nothing changed.",
   "protected-owner-named": () =>
     `${MAIN_RULE_SENTENCES.on} GTM Base also put your GitHub username in this base's CODEOWNERS file, in place of the template's placeholder, so yours is the approval GitHub asks for on a proposal. It is recorded as a change you made and kept.`,
   "protected-owner-not-named": () =>
@@ -64,6 +68,9 @@ export default async function TeamPage({
   // in CODEOWNERS, even once the rule is on (it goes on the empty repository).
   const placeholder =
     owner_ && rule === "on" && (await readForPage(() => codeOwnersNamePlaceholder(session.token, base.owner, base.repo)));
+  // A base made in this app before 0.6.3 has no settings file, so a teammate
+  // cannot join it from Claude Code until its owner adds one.
+  const noSettingsFile = await readForPage(() => settingsFileMissing(session.token, base.owner, base.repo));
   const shownWho = who && validUsername(who) ? who : "They";
   const hidden = (
     <>
@@ -195,6 +202,26 @@ export default async function TeamPage({
         )}
 
         <h2 className="gb-heading gb-section">How a teammate joins</h2>
+        {noSettingsFile &&
+          (owner_ ? (
+            <form action={settingsAction} className="gb-card gb-card-body mb-6 sm:p-6">
+              {hidden}
+              <p className="gb-ask">
+                This base is missing the file that tells Claude Code where to get GTM Base, so a teammate cannot join it
+                from Claude Code yet. Bases made here before GTM Base 0.6.3 were made without it.
+              </p>
+              <button className="gb-btn primary mt-4">Add the file teammates need to join</button>
+              <p className="gb-help">
+                GTM Base adds .claude/settings.json, the same file every new base starts with, as a change you make and
+                keep. Nothing else in the base changes.
+              </p>
+            </form>
+          ) : (
+            <p className="gb-notice attention mb-6">
+              A teammate cannot join this base from Claude Code yet, because it is missing a file. Its owner can add it
+              from this page.
+            </p>
+          ))}
         <ol className="gb-numbered text-ink-mid">
           <li>
             Accept GitHub&apos;s invitation, from the email or at{" "}
@@ -213,7 +240,6 @@ export default async function TeamPage({
           <li>
             To work on it from Claude Code, with the GTM Base plugin installed, say:{" "}
             <span className="font-mono text-[14px] break-words text-ink">join a base from a link https://github.com/{base.owner}/{base.repo}</span>.
-            Joining from Claude Code needs the plugin release that adds it; until then the base is readable here.
           </li>
         </ol>
       </main>

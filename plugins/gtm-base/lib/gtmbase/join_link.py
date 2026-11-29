@@ -73,6 +73,10 @@ CODE_BAD_PLACE = "join-bad-place"
 CODE_BAD_NAME = "join-bad-name"
 CODE_NOT_A_BASE = "join-not-a-base"
 CODE_NOT_TRUSTED = "join-not-trusted"
+# The one thing wrong is the file that tells Claude Code where to get GTM
+# Base. A base made in the GTM Base app before 0.6.3 has none, and its
+# owner can add it from the base's Team page there.
+CODE_SETTINGS_MISSING = "join-settings-missing"
 CODE_COPY_FAILED = "join-copy-failed"
 
 SENTENCES = {
@@ -119,6 +123,13 @@ SENTENCES = {
         "instructions an assistant would follow on its own, code, or links to "
         "other places on this computer, so nothing was kept on this computer. "
         "Ask whoever sent the link to have the base's owner look at it."
+    ),
+    CODE_SETTINGS_MISSING: (
+        "That base is missing the file that tells Claude Code where to get GTM "
+        "Base, which a base needs before a teammate can join it, so nothing was "
+        "kept on this computer. The base's owner can add it in the GTM Base app: "
+        "on the base's Team page, choose Add the file teammates need to join. "
+        "Then ask again."
     ),
     CODE_COPY_FAILED: (
         "Git could not copy the base onto this computer, so nothing was kept. "
@@ -357,6 +368,8 @@ def join(
         branch = _copy(git, partial, found.address)
         verdict = trust_surface.check(partial, runner=git)
         if not verdict.ok:
+            if list(verdict.codes) == [trust_surface.CODE_SETTINGS_MISSING]:
+                raise _refuse(CODE_SETTINGS_MISSING)
             raise _refuse(CODE_NOT_TRUSTED)
         paths.write_base_id(partial, found.base_id, runner=git)
         _record_who_saves_here(git, partial)

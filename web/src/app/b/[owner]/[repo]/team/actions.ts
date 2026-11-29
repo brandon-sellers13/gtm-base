@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { GitHubError } from "@/lib/github";
 import { nameOwnerInCodeOwners } from "@/lib/codeOwners";
 import { applyMainRule } from "@/lib/mainRule";
+import { addSettingsFile } from "@/lib/settingsFile";
+import { ReviewError } from "@/lib/unapproved";
 import { cancelInvitation, invite, isBaseOwner, TeamError } from "@/lib/team";
 import { currentSession } from "@/lib/session";
 
@@ -71,6 +73,27 @@ export async function protectAction(formData: FormData) {
   } catch (error) {
     if (error instanceof GitHubError && error.status === 401) redirect("/api/auth/expired");
     outcome = "failed";
+  }
+  redirect(`/b/${owner}/${repo}/team?notice=${outcome}`);
+}
+
+// Give a base made in the app before 0.6.3 the settings file a teammate needs
+// to join it from Claude Code. Only the base's owner may.
+export async function settingsAction(formData: FormData) {
+  const session = await currentSession();
+  if (!session) redirect("/");
+  const { owner, repo } = base(formData);
+  let outcome: string;
+  try {
+    if (!(await isBaseOwner(session.token, owner, repo, session.emails))) {
+      outcome = "not-owner";
+    } else {
+      const done = await addSettingsFile({ token: session.token, owner, repo, login: session.login, emails: session.emails });
+      outcome = done === "added" ? "settings-added" : "settings-already";
+    }
+  } catch (error) {
+    if (error instanceof GitHubError && error.status === 401) redirect("/api/auth/expired");
+    outcome = error instanceof ReviewError && error.code === "not-owner" ? "not-owner" : "failed";
   }
   redirect(`/b/${owner}/${repo}/team?notice=${outcome}`);
 }
