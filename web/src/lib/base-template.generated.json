@@ -1,10 +1,14 @@
 {
   "source": {
     "ref": "HEAD",
-    "commit": "4e10ddb9f104d8293189384d4370b29eb7c6a374",
+    "commit": "3e65c9e887c44dc203daafad5a48a86be886fd5e",
     "folder": "plugins/gtm-base/templates/company-base/"
   },
   "files": [
+    {
+      "path": ".claude/settings.json",
+      "content": "{\n  \"extraKnownMarketplaces\": {\n    \"gtm-base\": {\n      \"source\": {\n        \"source\": \"github\",\n        \"repo\": \"brandon-sellers13/gtm-base\",\n        \"ref\": \"release\"\n      }\n    }\n  },\n  \"enabledPlugins\": {\n    \"gtm-base@gtm-base\": true\n  }\n}\n"
+    },
     {
       "path": ".gitignore",
       "content": "work/inbox/\nwork/proposals/\n\n# Files a computer makes on its own when a folder is opened. They are never\n# part of the base.\n.DS_Store\nThumbs.db\ndesktop.ini\nIcon[^ -~]\n"
