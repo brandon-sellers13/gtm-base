@@ -37,7 +37,7 @@ export async function openSession(value: string | undefined): Promise<Session | 
     // Checked on every request, so taking a login off the list ends its session at once.
     // A teammate let in at sign-in stays in for the session; if their access to
     // the base is removed, GitHub itself stops showing it to them.
-    if (!stillAllowed(session.login, session.team)) return null;
+    if (!(await stillAllowed(session.login, session.team))) return null;
     return session;
   } catch {
     return null;

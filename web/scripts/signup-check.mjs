@@ -1,0 +1,164 @@
+// Holds invite-only sign-up to its rules: an invitation works once, ends when
+// it expires or is withdrawn, and is kept only as a hash; a request for access
+// is limited and deleted when declined; removing someone ends their access at
+// once; and with SIGNUP_ENABLED off nothing from sign-up lets anybody in. The
+// real modules run against the in-memory stand-in for the Netlify Blobs store,
+// with GitHub stubbed to answer that the person reaches no base.
+//
+// Run from web/ (the condition lets the server-only modules load outside Next):
+//
+//   npx tsx --conditions=react-server scripts/signup-check.mjs
+
+import { createHash, randomBytes } from "node:crypto";
+
+process.env.SESSION_SECRET = randomBytes(32).toString("base64");
+process.env.ALLOWED_GITHUB_LOGINS = "boss";
+delete process.env.SIGNUP_ENABLED;
+delete process.env.NETLIFY;
+delete process.env.SITE_ID;
+globalThis.fetch = async (url) => {
+  const path = new URL(String(url)).pathname;
+  if (path === "/user/installations") return Response.json({ installations: [] });
+  return new Response("", { status: 404 });
+};
+
+const signup = await import("../src/lib/signup.ts");
+const { signInDecision, stillAllowed, isAdmin } = await import("../src/lib/access.ts");
+
+let failed = 0;
+let checks = 0;
+function check(name, ok) {
+  checks++;
+  if (!ok) failed++;
+  console.log(`${ok ? "ok  " : "FAIL"}  ${name}`);
+}
+const on = () => (process.env.SIGNUP_ENABLED = "1");
+const off = () => delete process.env.SIGNUP_ENABLED;
+const everything = () => JSON.stringify([...globalThis.__gtmbSmallStore.entries()]);
+const invite = (extra = {}) => signup.createInvitation({ days: 7, note: "for a test", by: "boss", ...extra });
+const DAY = 24 * 60 * 60 * 1000;
+
+// --- With the switch off ------------------------------------------------------
+
+off();
+{
+  const { code } = await invite();
+  check("off: an admin can still make an invitation", typeof code === "string" && code.length === 43);
+  check("off: the invitation link is refused", !(await signup.invitationUsable(code)));
+  check("off: redeeming it is refused", !(await signup.redeemInvitation(code, "early-bird")));
+  const decision = await signInDecision("t", "early-bird", code);
+  check("off: signing in with the invitation does not let the person in", !decision.allowed);
+  on();
+  check("off: the refused tries did not use the invitation up", await signup.invitationUsable(code));
+  off();
+  check("off: a request for access is refused", (await signup.submitRequest({ login: "asker", email: "a@b.co", about: "", address: "1.1.1.1" })) === "closed");
+  check("off: the refused request was not stored", !everything().includes("a@b.co"));
+  check("off: the fixed list still gets in", (await signInDecision("t", "Boss")).allowed && (await stillAllowed("boss", false)));
+}
+
+// Someone let in while the switch was on is shut out the moment it goes off.
+on();
+{
+  const { code } = await invite();
+  check("on: an invitation lets a new person in", (await signInDecision("t", "Joiner", code)).allowed);
+  check("on: the person stays in on later requests", await stillAllowed("joiner", false));
+  off();
+  check("off: the person let in through sign-up is shut out at once", !(await stillAllowed("joiner", false)));
+  check("off: and cannot sign in again", !(await signInDecision("t", "joiner")).allowed);
+  on();
+  check("on again: the person is back in", await stillAllowed("joiner", false));
+}
+
+// --- Invitations (switch on) --------------------------------------------------
+
+{
+  const { code } = await invite();
+  const stored = everything();
+  check("hash only: the code is nowhere in the store", !stored.includes(code));
+  check("hash only: its SHA-256 hash is", stored.includes(createHash("sha256").update(code).digest("hex")));
+  const lists = await signup.adminLists();
+  check("hash only: the admin page's lists carry no hash", !JSON.stringify(lists).includes("hash"));
+
+  check("single use: the first sign-in uses it", await signup.redeemInvitation(code, "first-person"));
+  check("single use: a second sign-in is refused", !(await signup.redeemInvitation(code, "second-person")));
+  check("single use: the page refuses it before GitHub too", !(await signup.invitationUsable(code)));
+  check("single use: the second person is not let in", !(await signInDecision("t", "second-person", code)).allowed);
+  check("single use: the first person is", await stillAllowed("first-person", false));
+}
+{
+  const { code } = await invite();
+  const tries = await Promise.all(["a1", "a2", "a3", "a4", "a5", "a6"].map((login) => signup.redeemInvitation(code, login)));
+  check("single use: six sign-ins at once, exactly one wins", tries.filter(Boolean).length === 1);
+}
+{
+  const made = Date.now();
+  const { code } = await invite({ days: 1, now: made });
+  check("expiry: refused just after the day ends", !(await signup.redeemInvitation(code, "late", made + DAY + 1)));
+  check("expiry: still works just before it ends", await signup.redeemInvitation(code, "on-time", made + DAY - 1000));
+  let refused = false;
+  try {
+    await invite({ days: 365 });
+  } catch (error) {
+    refused = error.code === "bad-days";
+  }
+  check("expiry: a length outside the offered choices is refused", refused);
+}
+{
+  const { id, code } = await invite();
+  await signup.revokeInvitation(id);
+  check("revocation: a withdrawn link is refused", !(await signup.invitationUsable(code)));
+  check("revocation: and cannot be redeemed", !(await signup.redeemInvitation(code, "too-late")));
+  const listed = (await signup.adminLists()).invitations.find((i) => i.id === id);
+  check("revocation: the admin page shows it withdrawn", listed?.status === "revoked");
+}
+check("a made-up code is refused", !(await signup.redeemInvitation(randomBytes(32).toString("base64url"), "guesser")));
+check("a malformed code is refused", !(await signup.redeemInvitation("short", "guesser")));
+
+// --- Removing someone ---------------------------------------------------------
+
+{
+  const { code } = await invite();
+  const decision = await signInDecision("t", "Leaver", code);
+  check("removal: let in by invitation, marked as invited", decision.allowed && decision.invited === true);
+  await signup.removePerson("LEAVER");
+  check("removal: access ends at once", !(await stillAllowed("leaver", false)));
+  check("removal: someone let in through sign-up is never an admin", !isAdmin("first-person", false) && isAdmin("boss", false));
+  check("removal: a teammate is never an admin", !isAdmin("boss", true));
+}
+
+// --- Requests for access ------------------------------------------------------
+
+{
+  const ask = (fields) => signup.submitRequest({ login: "asker", email: "asker@team.co", about: "We are four people.", address: "9.9.9.9", ...fields });
+  check("request: a good one is received", (await ask({})) === "received");
+  check("request: the same login again changes nothing", (await ask({ email: "other@evil.co", address: "8.8.8.8" })) === "received" && !everything().includes("other@evil.co"));
+  check("request: a bad email is refused", (await ask({ login: "x1", email: "nope", address: "7.7.7.1" })) === "invalid");
+  check("request: a bad username is refused", (await ask({ login: "-bad-", address: "7.7.7.2" })) === "invalid");
+  check("request: a sentence over 280 characters is refused", (await ask({ login: "x2", about: "a".repeat(281), address: "7.7.7.3" })) === "invalid");
+  check("request: the hidden field filled in is told it worked but kept nothing", (await ask({ login: "bot", email: "bot@bot.co", trap: "http://spam", address: "7.7.7.4" })) === "received" && !everything().includes("bot@bot.co"));
+  const fromOne = [];
+  for (const login of ["r1", "r2", "r3", "r4"]) fromOne.push(await ask({ login, email: `${login}@x.co`, address: "5.5.5.5" }));
+  check("request: a fourth from one address within the hour is limited", fromOne.join() === "received,received,received,limited");
+  check("request: the address itself is never stored", !everything().includes("5.5.5.5"));
+
+  const lists = await signup.adminLists();
+  const asker = lists.requests.find((r) => r.login === "asker");
+  await signup.approveRequest(asker.id, "boss");
+  check("request: approving lets that login in", await stillAllowed("asker", false));
+  const person = (await signup.adminLists()).people.find((p) => p.login === "asker");
+  check("request: approving keeps the email and removes the request", person?.email === "asker@team.co" && !(await signup.adminLists()).requests.some((r) => r.login === "asker"));
+
+  const r1 = (await signup.adminLists()).requests.find((r) => r.login === "r1");
+  await signup.declineRequest(r1.id);
+  check("request: declining deletes it and its email", !everything().includes("r1@x.co") && !(await stillAllowed("r1", false)));
+  let gone = false;
+  try {
+    await signup.declineRequest(r1.id);
+  } catch (error) {
+    gone = error.code === "gone";
+  }
+  check("request: deciding twice says it is gone", gone);
+}
+
+console.log(`\n${checks - failed} of ${checks} checks passed.`);
+process.exit(failed ? 1 : 0);

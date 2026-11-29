@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     const refresh = await openRefresh(form.get("refresh_token"));
     if (!refresh || refresh.aud !== resourceUrl()) return fail("invalid_grant");
     if (clientId && !sameText(clientId, refresh.cid)) return fail("invalid_grant");
-    if (!stillAllowed(refresh.grant.login, refresh.grant.team)) {
+    if (!(await stillAllowed(refresh.grant.login, refresh.grant.team))) {
       await endChain(refresh.chain);
       return fail("invalid_grant");
     }

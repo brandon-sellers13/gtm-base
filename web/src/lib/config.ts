@@ -51,3 +51,11 @@ export function allowedLogins(): Set<string> {
       .filter(Boolean),
   );
 }
+
+// Sign-up (invitation links and the request form) is switched off unless this
+// is exactly "1". While it is off, only the fixed list above and the teammates
+// it reaches get in, exactly as before sign-up existed, and the people let in
+// through sign-up are not consulted at all.
+export function signupEnabled(): boolean {
+  return process.env.SIGNUP_ENABLED === "1";
+}

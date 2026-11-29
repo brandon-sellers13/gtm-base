@@ -11,11 +11,14 @@ import { isDevelopment } from "../config";
 // - "connector-grants": random ids and counters that make sign-in codes single
 //   use and let a reused refresh token end its chain (approved the same day).
 //   Never a token.
+// - "signup": the web app's sign-up lists (people let in through sign-up,
+//   invitations held only as hashes, and requests for access). See
+//   src/lib/signup.ts. Never a token or an invitation code.
 //
 // On a developer's computer (`next dev`, off Netlify) a store held in memory
 // stands in, with the same first-write-wins rules, so the checks can run locally.
 
-export type StoreName = "connector-bindings" | "connector-grants";
+export type StoreName = "connector-bindings" | "connector-grants" | "signup";
 
 export type Entry<T> = { data: T; etag: string };
 
@@ -72,7 +75,10 @@ function blobs(name: StoreName): SmallStore {
   };
 }
 
-const memory = new Map<string, { data: unknown; etag: string }>();
+// One map for the whole process, so route handlers, pages and server actions
+// see the same entries under `next dev` even when each has its own module copy.
+const shared = globalThis as typeof globalThis & { __gtmbSmallStore?: Map<string, { data: unknown; etag: string }> };
+const memory = (shared.__gtmbSmallStore ??= new Map());
 
 function inMemory(name: StoreName): SmallStore {
   const k = (key: string) => `${name}/${key}`;
