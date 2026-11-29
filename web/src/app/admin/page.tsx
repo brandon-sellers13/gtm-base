@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CleanUrl } from "@/components/CleanUrl";
@@ -10,7 +9,7 @@ import { INVITATION_DAYS, NOTE_LIMIT, adminLists } from "@/lib/signup";
 import { approveAction, declineAction, removeAction, revokeAction } from "./actions";
 import { CreateInvitation } from "./CreateInvitation";
 
-export const metadata: Metadata = { title: "Sign-up · GTM Base" };
+// No title of its own: the 404 shown to anyone else must not name the page.
 
 const NOTICES: Record<string, string> = {
   revoked: "The invitation is withdrawn. Its link no longer works.",
